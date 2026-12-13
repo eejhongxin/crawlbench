@@ -1,0 +1,5 @@
+# The benchmark core uses only Python 3.12 standard-library modules.
+# Optional local browser baseline:
+crawl4ai>=0.9.0
+# Optional faster token estimates. The scorer has a deterministic fallback.
+tiktoken>=0.7.0

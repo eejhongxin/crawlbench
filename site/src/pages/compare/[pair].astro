@@ -1,0 +1,66 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, money, metric, providerCost } from '../../lib/bench-data.ts';
+import { getProviderCta } from '../../lib/monetization.ts';
+import { balanced, presets } from '../../lib/cost-model.ts';
+export function getStaticPaths() {
+  return getAllComparisonPairs().map(pair => ({ params: { pair: pair.pairSlug }, props: pair }));
+}
+const { a, b } = Astro.props;
+const snapshot = getBenchmarkSnapshot();
+const defaultWorkload = getDefaultWorkload();
+const benchmarkPages = defaultWorkload.monthlyPages;
+const maxOf = provider => Math.max(...Object.values(provider.multipliers).filter(value => typeof value === 'number'));
+const base = `${a.name} models ${money(providerCost(a, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)} per 1,000 successful pages on a balanced ${100 - balanced.jsPct - balanced.stealthPct}% static, ${balanced.jsPct}% JavaScript, and ${balanced.stealthPct}% stealth workload, with a ${maxOf(a)}× maximum listed multiplier. ${b.name} models ${money(providerCost(b, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)} on the same mix, with ${maxOf(b)}×.`;
+const evidenceSentence = provider => provider.result.measurement_status === 'live_measured'
+  ? `${provider.name} recorded ${metric(provider.result.success_rate, '%')} pass, ${metric(provider.result.p50_ms, ' ms')} P50 latency, ${metric(provider.result.cleanliness_score)} cleanliness, and ${metric(provider.result.structure_fidelity)} structure fidelity.`
+  : `${provider.name} has audited pricing, with live measurement pending its API key.`;
+const answer = `${base} ${evidenceSentence(a)} ${evidenceSentence(b)} These estimates use audited pricing.`;
+const scenarioCosts = presets.map(preset => {
+  const ca = providerCost(a, preset), cb = providerCost(b, preset);
+  const aWins = ca.monthly_cost_usd <= cb.monthly_cost_usd;
+  const winner = aWins ? a : b;
+  const loser = aWins ? cb.monthly_cost_usd : ca.monthly_cost_usd;
+  const winCost = aWins ? ca.monthly_cost_usd : cb.monthly_cost_usd;
+  return { preset, ca, cb, winner, savings: loser - winCost, pct: loser ? (loser - winCost) / loser * 100 : 0 };
+});
+const faq = [
+  { '@type': 'Question', name: `Which provider is cheaper, ${a.name} or ${b.name}?`, acceptedAnswer: { '@type': 'Answer', text: `${a.name} and ${b.name} costs depend on workload mix. The comparison includes static, JS, stealth, and ${presets.length} workload estimates using the audited catalog.` } },
+  { '@type': 'Question', name: `Are ${a.name} and ${b.name} performance scores both live measured?`, acceptedAnswer: { '@type': 'Answer', text: [a, b].map(p => `${p.name}: ${p.result.measurement_status === 'live_measured' ? 'live measured' : 'pricing audited, live run pending'}`).join('. ') + '.' } },
+  { '@type': 'Question', name: 'How should I interpret the hidden multiplier?', acceptedAnswer: { '@type': 'Answer', text: 'The maximum listed multiplier comes from the provider pricing catalog. The workload calculator blends static, JavaScript, and stealth page shares using those rates.' } },
+];
+const datasetSchema = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${a.name} vs ${b.name} web extraction comparison`, description: 'A reproducible comparison from the CrawlBench public URL dataset and audited provider price catalog.', url: new URL(`/compare/${Astro.params.pair}/`, Astro.site).toString(), variableMeasured: ['Effective cost', 'Success rate', 'Latency', 'Cleanliness', 'Structure fidelity'] };
+const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
+---
+<BaseLayout title={`${a.name} vs ${b.name}: Cost & Benchmark Comparison | CrawlBench`} description={`Compare ${a.name} and ${b.name} workload-adjusted pricing, hidden multipliers, and available live benchmark results.`} jsonLd={[datasetSchema, faqSchema]}>
+  <div class="shell page-shell"><div class="breadcrumbs"><a href="/compare/">All comparisons</a><span>/</span>{a.name} vs {b.name}</div>
+    <header class="page-header"><span class="eyebrow">Provider head-to-head · {benchmarkPages.toLocaleString('en-US')} page workload</span><h1>{a.name} <span>vs</span> {b.name}</h1><p class="answer-first">{answer}</p><small class="word-check">Benchmark verdict · Pricing verified {snapshot.pricingVerifiedAt}</small></header>
+    <section class="section"><div class="section-heading"><div><span class="eyebrow">Audited pricing + live evidence</span><h2>Head-to-head comparison</h2></div></div><div class="panel table-scroll"><table><thead><tr><th>Measure</th><th>{a.name}</th><th>{b.name}</th></tr></thead><tbody>
+      <tr><th>Measurement status</th><td><span class={`pill ${a.result.measurement_status === 'live_measured' ? 'status-live' : 'status-pending'}`}>{a.result.measurement_status === 'live_measured' ? 'Live measured' : 'Pricing Audited · Live Run Pending'}</span></td><td><span class={`pill ${b.result.measurement_status === 'live_measured' ? 'status-live' : 'status-pending'}`}>{b.result.measurement_status === 'live_measured' ? 'Live measured' : 'Pricing Audited · Live Run Pending'}</span></td></tr>
+      <tr><th>Reference plan</th><td>{a.reference_plan.name}</td><td>{b.reference_plan.name}</td></tr><tr><th>Advertised base / 1k</th><td>{money(a.cost_per_1k_pages_usd.advertised_base, 3)}</td><td>{money(b.cost_per_1k_pages_usd.advertised_base, 3)}</td></tr>
+      <tr><th>Free tier</th><td>{a.free_tier}</td><td>{b.free_tier}</td></tr><tr><th>Static / 1k pages</th><td>{money(a.cost_per_1k_pages_usd.static, 3)}</td><td>{money(b.cost_per_1k_pages_usd.static, 3)}</td></tr><tr><th>JavaScript / 1k pages</th><td>{money(a.cost_per_1k_pages_usd.js_render, 3)}</td><td>{money(b.cost_per_1k_pages_usd.js_render, 3)}</td></tr><tr><th>Stealth / 1k pages</th><td>{money(a.cost_per_1k_pages_usd.stealth_antibot, 3)}</td><td>{money(b.cost_per_1k_pages_usd.stealth_antibot, 3)}</td></tr>
+      <tr><th>Balanced blended cost / 1k</th><td>{money(providerCost(a, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)}</td><td>{money(providerCost(b, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)}</td></tr><tr><th>Blended monthly bill · {benchmarkPages.toLocaleString('en-US')} pages</th><td>{money(providerCost(a, balanced, benchmarkPages).monthly_cost_usd)}</td><td>{money(providerCost(b, balanced, benchmarkPages).monthly_cost_usd)}</td></tr><tr><th>Maximum listed multiplier</th><td><span class={`pill ${maxOf(a) === 1 ? 'multiplier-flat' : maxOf(a) <= 10 ? 'multiplier-mid' : 'multiplier-high'}`}>{maxOf(a)}x</span></td><td><span class={`pill ${maxOf(b) === 1 ? 'multiplier-flat' : maxOf(b) <= 10 ? 'multiplier-mid' : 'multiplier-high'}`}>{maxOf(b)}x</span></td></tr><tr><th>HTTP errors billed?</th><td>{a.charges_on_http_error ? 'Yes, per catalog' : 'No, per catalog'}</td><td>{b.charges_on_http_error ? 'Yes, per catalog' : 'No, per catalog'}</td></tr>
+      {['success_rate', 'p50_ms', 'p95_ms', 'avg_tokens', 'median_tokens', 'token_savings_pct', 'cleanliness_score', 'structure_fidelity', 'table_fidelity', 'code_fidelity'].map(key => <tr><th>{key.replaceAll('_', ' ')}</th><td>{a.result.measurement_status === 'live_measured' ? metric(a.result[key], key.includes('rate') || key.includes('pct') ? '%' : '') : '—'}</td><td>{b.result.measurement_status === 'live_measured' ? metric(b.result[key], key.includes('rate') || key.includes('pct') ? '%' : '') : '—'}</td></tr>)}
+    </tbody></table></div><p class="table-foot">Live metrics appear only when a provider has a completed run in this snapshot. — indicates a pending measurement.</p></section>
+    <section class="section"><div class="section-heading"><div><span class="eyebrow">Scenario cost winners</span><h2>Which workload costs less?</h2><p>Monthly estimates use {benchmarkPages.toLocaleString('en-US')} attempted pages and measured success rates when available.</p></div></div><div class="panel table-scroll"><table><thead><tr><th>Workload</th><th>{a.name}</th><th>{b.name}</th><th>Lower modeled bill</th><th>Estimated savings</th></tr></thead><tbody>{scenarioCosts.map(({ preset, ca, cb, winner, savings, pct }) => <tr><td>{preset.name}<small class="subline">{100 - preset.jsPct - preset.stealthPct}% static · {preset.jsPct}% JS · {preset.stealthPct}% stealth</small></td><td>{money(ca.monthly_cost_usd)}</td><td>{money(cb.monthly_cost_usd)}</td><td><strong>{winner.name}</strong></td><td>{money(savings)} <small>({pct.toFixed(1)}%)</small></td></tr>)}</tbody></table></div></section>
+    <section class="trap-grid"><article class="trap-card"><span class="eyebrow">Pricing note · {a.name}</span><p>{a.hidden_cost_note}</p></article><article class="trap-card"><span class="eyebrow">Pricing note · {b.name}</span><p>{b.hidden_cost_note}</p></article></section>
+    <section class="section faq-section"><span class="eyebrow">Frequently asked</span><h2>Reading this comparison</h2>{faq.map(entry => <details><summary>{entry.name}</summary><p>{entry.acceptedAnswer.text}</p></details>)}</section>
+    <section class="cta-grid">
+      {[a, b].map(provider => {
+        const cta = getProviderCta(provider);
+        const live = provider.result.measurement_status === 'live_measured';
+        return <article class="panel cta-card">
+          <span class={`pill ${live ? 'status-live' : 'status-pending'}`}>{live ? 'Live measured' : 'Pricing audited'}</span>
+          <h3>{provider.name}</h3>
+          <p>{provider.free_tier}</p>
+          <a href={cta.href} rel={cta.rel}>{cta.label}{cta.isAffiliate && ' · Partner link'} ↗</a>
+          {cta.promoNote && <small class="promo-note">{cta.promoNote}</small>}
+        </article>;
+      })}
+    </section>
+  </div>
+</BaseLayout>
+<style>
+.page-shell { padding-top:25px; }.breadcrumbs { display:flex; gap:8px; color:#78869a; font-size:.72rem; }.page-header { padding:25px 0 16px; }.page-header h1 { margin:7px 0 15px; color:#12223b; font-size:clamp(2.25rem,5vw,3.75rem); letter-spacing:-.065em; }.page-header h1 span { color:#0e7490; font-size:.72em; }.answer-first { max-width:920px; margin:0; color:#465970; font-size:.96rem; line-height:1.8; }.word-check { display:inline-block; margin-top:9px; color:#77869a; font-size:.64rem; }.section-heading h2,.faq-section h2 { margin:5px 0; font-size:1.65rem; letter-spacing:-.04em; }.table-foot { color:#68778a; font-size:.72rem; }.subline { display:block; margin-top:4px; color:#758399; font-size:.65rem; }.trap-grid,.cta-grid { display:grid; grid-template-columns:1fr 1fr; gap:13px; }.trap-card { padding:17px; border:1px solid #f4d89a; background:#fffbeb; border-radius:9px; }.trap-card p { margin:8px 0 0; color:#624d26; line-height:1.7; font-size:.8rem; }.faq-section details { padding:13px 0; border-bottom:1px solid #dbe3ed; }.faq-section summary { color:#19314d; cursor:pointer; font-weight:750; font-size:.87rem; }.faq-section details p { color:#65768b; font-size:.79rem; line-height:1.7; }.cta-card { padding:19px; }.cta-card h3 { margin:12px 0 5px; }.cta-card p { color:#68778a; font-size:.76rem; line-height:1.6; }.cta-card>a { font-size:.8rem; font-weight:750; }.cta-grid { margin-bottom:25px; }
+@media(max-width:650px) { .trap-grid,.cta-grid { grid-template-columns:1fr; } }
+</style>

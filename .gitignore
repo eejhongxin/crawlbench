@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Astro
+site/node_modules/
+site/dist/
+site/.astro/
+
+# Secrets & local runtime
+.env
+.env.*
+!.env.example
+bench/.cache/
+tasks/logs/*.raw.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Internal workspace orchestration
+PROJECT_BRIEF.md
+tasks/
+scripts/run-codex-task.sh

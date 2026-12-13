@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, getScenarios, money, metric } from '../../lib/bench-data.ts';
+export function getStaticPaths() { return getScenarios().map(scenario => ({ params: { slug: scenario.slug }, props: { scenario } })); }
+const { scenario } = Astro.props;
+const snapshot = getBenchmarkSnapshot();
+const { providers } = snapshot;
+const monthlyPages = getDefaultWorkload().monthlyPages;
+const liveProviderNames = providers.filter(provider => provider.result.measurement_status === 'live_measured').map(provider => provider.name);
+const liveResultsNote = liveProviderNames.length
+  ? `Live results are available for ${liveProviderNames.join(', ')} in this snapshot.`
+  : 'No provider has live results in this snapshot.';
+const faq = [
+  { '@type': 'Question', name: `How are ${scenario.name} costs calculated?`, acceptedAnswer: { '@type': 'Answer', text: `The table models ${monthlyPages.toLocaleString('en-US')} attempted pages with ${100 - scenario.mix.jsPct - scenario.mix.stealthPct}% static, ${scenario.mix.jsPct}% JavaScript, and ${scenario.mix.stealthPct}% stealth pages. Published provider plan assumptions determine rates.` } },
+  { '@type': 'Question', name: 'Which performance results are live?', acceptedAnswer: { '@type': 'Answer', text: `${liveResultsNote} Other providers show published pricing estimates, with live performance metrics pending.` } },
+  { '@type': 'Question', name: `What is the main trade-off in ${scenario.name.toLowerCase()}?`, acceptedAnswer: { '@type': 'Answer', text: scenario.tradeoff } },
+];
+const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
+const datasetSchema = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${scenario.name} provider rankings`, description: scenario.summary, url: new URL(`/scenarios/${scenario.slug}/`, Astro.site).toString(), variableMeasured: ['Monthly modeled cost', 'Effective cost per 1,000 pages', 'Provider live status', 'Structure fidelity'] };
+const livePairs = getAllComparisonPairs().filter(pair => pair.a.result.measurement_status === 'live_measured' || pair.b.result.measurement_status === 'live_measured').slice(0, 5);
+const topRow = scenario.rows[0];
+const answerFirst = scenario.slug === 'best-for-tables-and-code'
+  ? `${topRow.provider.name} leads the live-measured structure-fidelity ranking at ${metric(topRow.provider.result.structure_fidelity)}, with a catalog-modeled bill of ${money(topRow.cost.monthly_cost_usd)} for ${monthlyPages.toLocaleString('en-US')} attempted pages. ${scenario.tradeoff}`
+  : `${topRow.provider.name} has the lowest catalog-modeled bill for this workload at ${money(topRow.cost.monthly_cost_usd)} per ${monthlyPages.toLocaleString('en-US')} attempted pages. This pricing estimate uses measured success rate only for providers with live results. ${scenario.tradeoff}`;
+---
+<BaseLayout title={`${scenario.name} | CrawlBench Workload Cost Guide`} description={scenario.summary} jsonLd={[datasetSchema, faqSchema]}>
+  <div class="shell page-shell"><div class="breadcrumbs"><a href="/scenarios/">All scenarios</a><span>/</span>{scenario.name}</div>
+    <header class="scenario-hero"><span class="eyebrow">Workload analysis · {scenario.slug}</span><h1>{scenario.name}</h1><p>{scenario.summary}</p><div class="mix-pills"><span>{100 - scenario.mix.jsPct - scenario.mix.stealthPct}% static</span><span>{scenario.mix.jsPct}% JavaScript rendering</span><span>{scenario.mix.stealthPct}% anti-bot / stealth</span><span>{monthlyPages.toLocaleString('en-US')} pages / month</span></div></header>
+    <section class="answer-first"><span class="eyebrow">Answer first</span><p>{answerFirst}</p></section>
+    <section class="section"><div class="section-heading"><div><span class="eyebrow">Provider ranking · Exact workload mix</span><h2>Cost and evidence table</h2></div></div><div class="panel table-scroll"><table><thead><tr><th>Rank</th><th>Provider</th><th>Measurement status</th><th>Monthly modeled bill</th><th>Effective $ / 1k successes</th><th>Advertised base / 1k</th><th>Max listed multiplier</th><th>Structure fidelity</th></tr></thead><tbody>{scenario.rows.map(({ provider, cost }, index) => <tr><td>{String(index + 1).padStart(2, '0')}</td><td><a href={`/providers/${provider.slug}/`}>{provider.name}</a></td><td><span class={`pill ${provider.result.measurement_status === 'live_measured' ? 'status-live' : 'status-pending'}`}>{provider.result.measurement_status === 'live_measured' ? 'Live measured' : 'Pricing audited · live pending'}</span></td><td><strong>{money(cost.monthly_cost_usd)}</strong></td><td>{money(cost.effective_cost_per_1k_usd, 3)}</td><td>{money(provider.cost_per_1k_pages_usd.advertised_base, 3)}</td><td>{Math.max(...Object.values(provider.multipliers).filter(value => typeof value === 'number'))}x</td><td>{provider.result.measurement_status === 'live_measured' ? metric(provider.result.structure_fidelity) : '—'}</td></tr>)}</tbody></table></div><p class="table-note">These modeled prices exclude plan minimums, credits included in reference plans, and volume discounts. Provider pricing detail links document plan assumptions and error billing.</p></section>
+    <section class="tradeoff panel"><span class="eyebrow">Interpretation</span><h2>What the rank does and does not tell you</h2><p>{scenario.tradeoff}</p><p>Only providers labeled live measured have observed request outcomes. A low modeled price does not imply live availability, page quality, or equivalent operational effort.</p></section>
+    <section class="section faq-section"><span class="eyebrow">Frequently asked questions</span><h2>{scenario.name} FAQ</h2>{faq.map(entry => <details><summary>{entry.name}</summary><p>{entry.acceptedAnswer.text}</p></details>)}</section>
+    <section class="section"><div class="section-heading"><div><span class="eyebrow">Related comparisons</span><h2>Review direct provider evidence</h2></div><a href="/compare/">All matchups →</a></div><div class="related-grid">{livePairs.map(pair => <a class="panel" href={`/compare/${pair.pairSlug}/`}>{pair.a.name}<span> vs </span>{pair.b.name}<b>↗</b></a>)}</div></section>
+  </div>
+</BaseLayout>
+<style>
+.page-shell { padding-top:24px; }.breadcrumbs { display:flex; gap:8px; color:#78869a; font-size:.72rem; }.scenario-hero { padding:28px 0 18px; }.scenario-hero h1 { margin:7px 0; color:#12223b; font-size:clamp(2.3rem,5vw,3.8rem); letter-spacing:-.06em; }.scenario-hero>p { max-width:800px; color:#617289; line-height:1.75; }.mix-pills { display:flex; flex-wrap:wrap; gap:7px; margin-top:15px; }.mix-pills span { padding:6px 9px; border:1px solid #d5e2e8; border-radius:99px; background:white; color:#40566d; font-size:.68rem; font-weight:700; }.answer-first { padding:17px 19px; background:#102039; border-radius:9px; color:white; }.answer-first .eyebrow { color:#67e8f9; }.answer-first p { margin:8px 0 0; color:#e1e9f3; font-size:.86rem; line-height:1.75; }.section-heading h2,.tradeoff h2,.faq-section h2 { margin:6px 0; font-size:1.65rem; letter-spacing:-.04em; }.table-note { color:#6b7a8d; font-size:.72rem; line-height:1.65; }.tradeoff { padding:20px; }.tradeoff p { color:#5e6f85; line-height:1.75; font-size:.83rem; }.faq-section details { padding:13px 0; border-bottom:1px solid #dbe3ed; }.faq-section summary { cursor:pointer; font-size:.84rem; font-weight:750; }.faq-section details p { color:#62738a; font-size:.77rem; line-height:1.65; }.related-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }.related-grid a { display:flex; padding:12px; color:#344a63; text-decoration:none; font-size:.75rem; }.related-grid a span { color:#0e7490; }.related-grid a b { margin-left:auto; color:#0e7490; }
+@media(max-width:600px) { .related-grid { grid-template-columns:1fr; } }
+</style>

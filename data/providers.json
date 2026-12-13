@@ -1,0 +1,332 @@
+{
+  "schema_version": "1.0",
+  "pricing_verified_at": "2026-12-12",
+  "providers": [
+    {
+      "slug": "firecrawl",
+      "name": "Firecrawl",
+      "category": "commercial_api",
+      "affiliate_tier": "primary",
+      "website_url": "https://www.firecrawl.dev",
+      "pricing_url": "https://www.firecrawl.dev/pricing",
+      "docs_url": "https://docs.firecrawl.dev",
+      "env_vars": [
+        "FIRECRAWL_API_KEY"
+      ],
+      "free_tier": "1,000 credits/month (no card required, 2 concurrent browsers)",
+      "reference_plan": {
+        "name": "Standard",
+        "monthly_usd": 99,
+        "included_credits": 100000,
+        "unit_price_per_1k_credits_usd": 0.99
+      },
+      "billing_model": "credit_per_page",
+      "charges_on_http_error": true,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 1.0,
+        "residential_js": 1.0,
+        "stealth_antibot": 1.0,
+        "structured_json_addon": 5.0
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 0.99,
+        "static": 0.99,
+        "js_render": 0.99,
+        "stealth_antibot": 0.99
+      },
+      "hidden_cost_note": "Flat 1 credit/page including JS rendering and enhanced proxy escalation on Cloud API; structured JSON extraction adds +4 credits (5x total) and fetched 403/404 pages still consume 1 credit.",
+      "affiliate": {
+        "program": "Dub Partners",
+        "commission_text": "15% recurring lifetime",
+        "cookie_days": 60,
+        "url": ""
+      }
+    },
+    {
+      "slug": "apify",
+      "name": "Apify (Website Content Crawler)",
+      "category": "commercial_api",
+      "affiliate_tier": "primary",
+      "website_url": "https://apify.com",
+      "pricing_url": "https://apify.com/pricing",
+      "docs_url": "https://apify.com/apify/website-content-crawler",
+      "env_vars": [
+        "APIFY_API_TOKEN"
+      ],
+      "free_tier": "$5/month free platform credit (~25 Compute Units)",
+      "reference_plan": {
+        "name": "Starter",
+        "monthly_usd": 49,
+        "included_credits": 245,
+        "unit_label": "Compute Units (CU)",
+        "unit_price_per_cu_usd": 0.2
+      },
+      "billing_model": "compute_unit",
+      "charges_on_http_error": true,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 10.0,
+        "residential_js": 22.5,
+        "stealth_antibot": 22.5
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 0.2,
+        "static": 0.2,
+        "js_render": 2.0,
+        "stealth_antibot": 4.5
+      },
+      "hidden_cost_note": "Raw Cheerio HTTP costs ~$0.20/1k pages, but switching to Playwright headless browser scales ~10x (~$2.00/1k, published range $0.40-$4.00/1k) and adding Residential Proxy bandwidth (~$8/GB) pushes protected JS pages to ~$4.50/1k.",
+      "affiliate": {
+        "program": "Apify Affiliate",
+        "commission_text": "20% to 30% recurring lifetime",
+        "cookie_days": 60,
+        "url": ""
+      }
+    },
+    {
+      "slug": "scrapingbee",
+      "name": "ScrapingBee",
+      "category": "commercial_api",
+      "affiliate_tier": "primary",
+      "website_url": "https://www.scrapingbee.com",
+      "pricing_url": "https://www.scrapingbee.com/pricing/",
+      "docs_url": "https://www.scrapingbee.com/documentation/",
+      "env_vars": [
+        "SCRAPINGBEE_API_KEY"
+      ],
+      "free_tier": "1,000 trial credits (no card required)",
+      "reference_plan": {
+        "name": "Startup",
+        "monthly_usd": 99,
+        "included_credits": 1000000,
+        "unit_price_per_1k_credits_usd": 0.099
+      },
+      "billing_model": "credit_multiplier",
+      "charges_on_http_error": false,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 5.0,
+        "residential_no_js": 10.0,
+        "residential_js": 25.0,
+        "stealth_antibot": 75.0
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 0.099,
+        "static": 0.099,
+        "js_render": 0.495,
+        "stealth_antibot": 7.425
+      },
+      "hidden_cost_note": "Extreme credit multiplier spread: default render_js=true is 5x, Premium Residential+JS is 25x, and Stealth Proxy jumps to 75x ($7.425/1k vs $0.099/1k advertised base). Inspect Spb-cost header on every call.",
+      "affiliate": {
+        "program": "FirstPromoter",
+        "commission_text": "25% recurring (up to $62.25/mo per customer)",
+        "cookie_days": 90,
+        "url": ""
+      }
+    },
+    {
+      "slug": "brightdata",
+      "name": "Bright Data (Web Unlocker API)",
+      "category": "commercial_api",
+      "affiliate_tier": "primary",
+      "website_url": "https://brightdata.com",
+      "pricing_url": "https://brightdata.com/pricing/web-unlocker",
+      "docs_url": "https://docs.brightdata.com/scraping-automation/web-unlocker/introduction",
+      "env_vars": [
+        "BRIGHTDATA_API_KEY",
+        "BRIGHTDATA_ZONE"
+      ],
+      "free_tier": "5,000 free requests/month on Web Unlocker / SERP",
+      "reference_plan": {
+        "name": "Pay-As-You-Go",
+        "monthly_usd": 0,
+        "included_credits": 0,
+        "unit_price_per_1k_requests_usd": 1.5
+      },
+      "billing_model": "flat_cpm",
+      "charges_on_http_error": false,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 1.0,
+        "residential_js": 1.0,
+        "stealth_antibot": 1.0
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 1.5,
+        "static": 1.5,
+        "js_render": 1.5,
+        "stealth_antibot": 1.5
+      },
+      "hidden_cost_note": "Flat $1.50/1k PAYG ($1.30 Growth / $1.00 Scale) includes JS rendering, residential rotation, and anti-bot unblocking with no multiplier jumps — expensive for plain static HTML, highly predictable for anti-bot targets.",
+      "affiliate": {
+        "program": "PartnerStack",
+        "commission_text": "50% recurring (capped $1,000-$2,500/customer)",
+        "cookie_days": 90,
+        "url": ""
+      }
+    },
+    {
+      "slug": "jina",
+      "name": "Jina Reader (r.jina.ai)",
+      "category": "commercial_api",
+      "affiliate_tier": "anchor",
+      "website_url": "https://jina.ai/reader/",
+      "pricing_url": "https://jina.ai/api-dashboard/key-manager",
+      "docs_url": "https://github.com/jina-ai/reader",
+      "env_vars": [
+        "JINA_API_KEY"
+      ],
+      "free_tier": "10M free tokens with API key (or 20 RPM anonymous with no key)",
+      "reference_plan": {
+        "name": "Prototype Pack",
+        "monthly_usd": 50,
+        "included_tokens": 1000000000,
+        "unit_price_per_1m_tokens_usd": 0.05,
+        "assumed_avg_tokens_per_page": 4500
+      },
+      "billing_model": "output_tokens",
+      "charges_on_http_error": false,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 1.0,
+        "residential_js": 1.0,
+        "stealth_antibot": 1.0,
+        "ocr_vlm_mode": 40.0
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 0.225,
+        "static": 0.225,
+        "js_render": 0.225,
+        "stealth_antibot": 0.225
+      },
+      "hidden_cost_note": "Billed strictly by output Markdown tokens ($0.05/1M tokens = ~$0.225/1k at 4,500 tokens/page). Long/noisy pages directly inflate bill; OCR/VLM engine mode multiplies token consumption up to 40x.",
+      "affiliate": {
+        "program": "None",
+        "commission_text": "Comparison Anchor",
+        "cookie_days": 0,
+        "url": ""
+      }
+    },
+    {
+      "slug": "tavily",
+      "name": "Tavily Extract",
+      "category": "commercial_api",
+      "affiliate_tier": "anchor",
+      "website_url": "https://tavily.com",
+      "pricing_url": "https://docs.tavily.com/documentation/api-credits",
+      "docs_url": "https://docs.tavily.com/documentation/api-reference/endpoint/extract",
+      "env_vars": [
+        "TAVILY_API_KEY"
+      ],
+      "free_tier": "1,000 credits/month (Researcher plan)",
+      "reference_plan": {
+        "name": "Bootstrap",
+        "monthly_usd": 100,
+        "included_credits": 15000,
+        "unit_price_per_credit_usd": 0.00667,
+        "payg_per_credit_usd": 0.008
+      },
+      "billing_model": "credit_per_batch",
+      "charges_on_http_error": false,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 2.0,
+        "residential_js": 2.0,
+        "stealth_antibot": 2.0
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 1.333,
+        "static": 1.333,
+        "js_render": 2.667,
+        "stealth_antibot": 2.667
+      },
+      "hidden_cost_note": "Basic extract bills 1 credit per 5 successful URLs ($1.33/1k on Bootstrap, $1.60/1k PAYG); Advanced extract for complex tables/JS doubles to 2 credits per 5 URLs ($2.67/1k Bootstrap, $3.20/1k PAYG).",
+      "affiliate": {
+        "program": "None",
+        "commission_text": "Comparison Anchor",
+        "cookie_days": 0,
+        "url": ""
+      }
+    },
+    {
+      "slug": "scrapfly",
+      "name": "Scrapfly",
+      "category": "commercial_api",
+      "affiliate_tier": "anchor",
+      "website_url": "https://scrapfly.io",
+      "pricing_url": "https://scrapfly.io/pricing",
+      "docs_url": "https://scrapfly.io/docs/scrape-api/getting-started",
+      "env_vars": [
+        "SCRAPFLY_API_KEY"
+      ],
+      "free_tier": "1,000 credits (5 concurrent requests)",
+      "reference_plan": {
+        "name": "Pro",
+        "monthly_usd": 100,
+        "included_credits": 1000000,
+        "unit_price_per_1k_credits_usd": 0.1
+      },
+      "billing_model": "credit_multiplier",
+      "charges_on_http_error": false,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 6.0,
+        "residential_no_js": 25.0,
+        "residential_js": 30.0,
+        "stealth_antibot": 30.0
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 0.1,
+        "static": 0.1,
+        "js_render": 0.6,
+        "stealth_antibot": 3.0
+      },
+      "hidden_cost_note": "Datacenter static is 1 credit ($0.10/1k on Pro), render_js adds +5 credits (6x = $0.60/1k), and ASP/Residential+JS escalates to 30 credits (30x = $3.00/1k), plus optional CAPTCHA solving surcharges. Inspect X-Scrapfly-Api-Cost header.",
+      "affiliate": {
+        "program": "None",
+        "commission_text": "Comparison Anchor",
+        "cookie_days": 0,
+        "url": ""
+      }
+    },
+    {
+      "slug": "crawl4ai",
+      "name": "Crawl4AI (Self-Hosted Open-Source)",
+      "category": "open_source_baseline",
+      "affiliate_tier": "baseline",
+      "website_url": "https://crawl4ai.com",
+      "pricing_url": "https://github.com/unclecode/crawl4ai",
+      "docs_url": "https://docs.crawl4ai.com",
+      "env_vars": [],
+      "free_tier": "100% Apache-2.0 open source ($0 API fees; you supply VPS + optional proxies)",
+      "reference_plan": {
+        "name": "Self-Hosted 2vCPU/4GB VPS",
+        "monthly_usd": 12,
+        "assumed_monthly_js_capacity": 40000,
+        "unit_note": "Modeled on $12/mo VPS + BYO residential proxy ($2.50/1k) for anti-bot targets"
+      },
+      "billing_model": "self_hosted_infra",
+      "charges_on_http_error": true,
+      "multipliers": {
+        "static": 1.0,
+        "js_render": 5.0,
+        "residential_js": 41.67,
+        "stealth_antibot": 41.67
+      },
+      "cost_per_1k_pages_usd": {
+        "advertised_base": 0.06,
+        "static": 0.06,
+        "js_render": 0.3,
+        "stealth_antibot": 2.5
+      },
+      "hidden_cost_note": "Zero API markup ($0.06-$0.30/1k VPS compute), but anti-bot bypass requires BYO residential proxies (~$2.50/1k) and ongoing browser memory/OOM ops maintenance.",
+      "affiliate": {
+        "program": "Open Source",
+        "commission_text": "Self-Hosted Baseline",
+        "cookie_days": 0,
+        "url": ""
+      }
+    }
+  ]
+}

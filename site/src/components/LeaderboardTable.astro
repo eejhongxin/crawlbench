@@ -1,0 +1,43 @@
+---
+import { getBenchmarkSnapshot, getProviderBySlug, money, metric } from '../lib/bench-data.ts';
+import { getProviderCta } from '../lib/monetization.ts';
+const { providers } = getBenchmarkSnapshot();
+const rows = [...providers].sort((a, b) => a.result.pricing_benchmark.effective_cost_per_1k_usd - b.result.pricing_benchmark.effective_cost_per_1k_usd);
+const jina = providers.find(provider => provider.slug === 'jina')!;
+const largest = jina.result.page_results.filter(row => row.passed)
+  .sort((a, b) => b.md_tokens - a.md_tokens)[0];
+function maxMultiplier(provider: NonNullable<ReturnType<typeof getProviderBySlug>>) {
+  return Math.max(...Object.values(provider.multipliers).filter((v): v is number => typeof v === 'number'));
+}
+function multClass(value: number) { return value === 1 ? 'multiplier-flat' : value <= 10 ? 'multiplier-mid' : 'multiplier-high'; }
+---
+<div class="panel table-shell">
+  <div class="table-scroll"><table aria-label="Web-to-Markdown provider benchmark leaderboard">
+    <thead><tr><th>Provider</th><th>Measurement</th><th>Blended effective<br />$/1k pages</th><th>Advertised base<br />$/1k</th><th>Max hidden<br />multiplier</th><th>Live success</th><th>P50 latency</th><th>Cleanliness / structure</th><th>Provider</th></tr></thead>
+    <tbody>{rows.map((p, index) => { const cta = getProviderCta(p); const max = maxMultiplier(p); return <tr>
+      <td><span class="rank">{String(index + 1).padStart(2, '0')}</span> <a class="provider-name" href={`/providers/${p.slug}/`}>{p.name}</a></td>
+      <td><span class={`pill ${p.measurement_status === 'live_measured' ? 'status-live' : 'status-pending'}`}>{p.measurement_status === 'live_measured' ? 'Live measured' : 'Pricing Audited · Live Run Pending'}</span><small class="status-note">{p.measurement_status === 'live_measured' ? p.result.pages_tested + ' URLs' : 'Audited prices; live metrics remain blank'}</small></td>
+      <td class="price">{money(p.result.pricing_benchmark.effective_cost_per_1k_usd, 3)}</td>
+      <td>{money(p.cost_per_1k_pages_usd.advertised_base, 3)}</td>
+      <td><span class={`pill ${multClass(max)}`}>{max}x</span></td>
+      <td>{p.result.measurement_status === 'live_measured' ? `${metric(p.result.success_rate, '%')}` : '—'}</td>
+      <td>{p.result.measurement_status === 'live_measured' ? `${metric(p.result.p50_ms, ' ms')}` : '—'}</td>
+      <td>{p.result.measurement_status === 'live_measured' ? `${metric(p.result.cleanliness_score)} / ${metric(p.result.structure_fidelity)}` : '—'}</td>
+      <td>
+        <a href={cta.href} rel={cta.rel}>{cta.isAffiliate ? 'Partner link ↗' : 'Website ↗'}</a>
+        {cta.promoNote && <small class="promo-note">{cta.promoNote}</small>}
+      </td>
+    </tr>; })}</tbody>
+  </table></div>
+  <p class="table-foot">
+    Jina pricing uses its mean output of {jina.result.avg_tokens.toLocaleString('en-US')} tokens per page.
+    The median was {jina.result.median_tokens.toLocaleString('en-US')}.
+    {largest && <span>
+      The largest passing page ({largest.item_id}) returned {largest.md_tokens.toLocaleString('en-US')} tokens
+      {largest.raw_html_tokens != null && ` against a raw HTML baseline of ${largest.raw_html_tokens.toLocaleString('en-US')}`}.
+    </span>}
+  </p>
+</div>
+<style>
+.table-shell { overflow:hidden; }.table-foot { margin:0; padding:13px 16px; border-top:1px solid #e8edf3; color:#66758a; font-size:.75rem; line-height:1.6; }.rank { color:#8997aa; font:700 .7rem ui-monospace,monospace; margin-right:5px; }.provider-name { color:#142238; font-weight:750; text-decoration:none; }.price { color:#10233f; font-weight:800; }.status-note { display:block; margin-top:5px; color:#738197; font-size:.68rem; }
+</style>

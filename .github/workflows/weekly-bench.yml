@@ -1,0 +1,109 @@
+name: Weekly benchmark
+
+"on":
+  schedule:
+    # Monday at 03:00 UTC / 11:00 China Standard Time.
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      providers:
+        description: Comma-separated provider slugs or all-configured
+        type: string
+        required: false
+        default: 'all-configured'
+      limit:
+        description: Maximum dataset URLs per provider
+        type: string
+        required: false
+        default: '20'
+
+permissions:
+  contents: write
+
+# Avoid overlapping paid runs and competing writes to the same dated snapshot.
+concurrency:
+  group: weekly-bench-main
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the benchmark and identify the browser version
+        id: playwright
+        run: |
+          pip install -r bench/requirements.txt
+          python -c "from importlib.metadata import version; print('version=' + version('playwright'))" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-chromium-headless-shell-${{ steps.playwright.outputs.version }}
+      # A cache hit supplies the browser. Each new runner still needs system libraries.
+      - name: Install Chromium headless shell and system dependencies
+        run: python -m playwright install chromium-headless-shell --with-deps
+      - name: Test the benchmark engine
+        run: python -m unittest discover -s bench/tests -v
+
+      - name: Refresh configured providers within the runner request cap
+        env:
+          PROVIDERS: ${{ github.event.inputs.providers || 'all-configured' }}
+          LIMIT: ${{ github.event.inputs.limit || '20' }}
+          CRAWL4AI_NO_CLOUD_NOTICE: '1'
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
+          SCRAPINGBEE_API_KEY: ${{ secrets.SCRAPINGBEE_API_KEY }}
+          BRIGHTDATA_API_KEY: ${{ secrets.BRIGHTDATA_API_KEY }}
+          BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          SCRAPFLY_API_KEY: ${{ secrets.SCRAPFLY_API_KEY }}
+        run: |
+          python -m bench.runner --providers "$PROVIDERS" --limit "$LIMIT" \
+            --merge --save-samples --save-history --output data/results.json
+      - name: Validate refreshed results
+        run: python bench/validate_data.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install locked site dependencies
+        working-directory: site
+        run: npm ci --no-audit --no-fund
+      - name: Build and test with the public Pages settings
+        working-directory: site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
+          PUBLIC_AFFILIATE_FIRECRAWL_URL: ${{ vars.PUBLIC_AFFILIATE_FIRECRAWL_URL }}
+          PUBLIC_AFFILIATE_APIFY_URL: ${{ vars.PUBLIC_AFFILIATE_APIFY_URL }}
+          PUBLIC_AFFILIATE_SCRAPINGBEE_URL: ${{ vars.PUBLIC_AFFILIATE_SCRAPINGBEE_URL }}
+          PUBLIC_AFFILIATE_BRIGHTDATA_URL: ${{ vars.PUBLIC_AFFILIATE_BRIGHTDATA_URL }}
+        run: |
+          npm run build
+          npm test
+
+      # Cloudflare Pages watches main. Publish only validated benchmark artifacts.
+      - name: Sync changed benchmark files to main
+        run: |
+          if [[ -z "$(git status --porcelain data/)" ]]; then
+            echo "No data changes."
+            exit 0
+          fi
+          git add -- data/results.json data/history/ data/samples/
+          if git diff --cached --quiet; then
+            echo "No benchmark artifacts changed."
+            exit 0
+          fi
+          git config user.name "CrawlBench Sync Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh CrawlBench measurements for $(date -u +%F)"
+          git push origin HEAD:main

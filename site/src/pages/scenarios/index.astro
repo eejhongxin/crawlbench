@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getBenchmarkSnapshot, getScenarios, money } from '../../lib/bench-data.ts';
+const scenarios = getScenarios();
+const snapshot = getBenchmarkSnapshot();
+const liveProviderNames = snapshot.providers.filter(provider => provider.result.measurement_status === 'live_measured').map(provider => provider.name);
+const pendingProviderCount = snapshot.providers.length - liveProviderNames.length;
+const faq = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: scenarios.map(s => ({ '@type': 'Question', name: `What should I consider for ${s.name.toLowerCase()}?`, acceptedAnswer: { '@type': 'Answer', text: s.summary + ' ' + s.tradeoff } })) };
+const dataset = { '@context': 'https://schema.org', '@type': 'Dataset', name: 'CrawlBench workload scenarios', description: `Provider costs ranked for ${scenarios.length} published page workload mixes.`, url: new URL('/scenarios/', Astro.site).toString(), variableMeasured: ['Monthly modeled cost', 'Effective cost per 1,000 pages', 'Live structure fidelity'] };
+---
+<BaseLayout title="Workload Scenarios | CrawlBench" description={`Rank provider economics across ${scenarios.length} published CrawlBench workload mixes.`} jsonLd={[dataset, faq]}>
+  <div class="shell page-shell"><header class="page-header"><span class="eyebrow">Scenario lab · {scenarios.length} published workload mixes</span><h1>Model the workload you actually run.</h1><p>Each guide ranks providers using the catalog’s per-page cost assumptions and labels live benchmark evidence separately from pending providers.</p></header>
+    <div class="panel table-scroll overview"><table><thead><tr><th>Workload scenario</th><th>Page mix</th><th>Top-ranked provider</th><th>Reference monthly bill</th><th>Guide</th></tr></thead><tbody>{scenarios.map(s => <tr><td><strong>{s.name}</strong><small class="subline">{s.summary}</small></td><td>{100 - s.mix.jsPct - s.mix.stealthPct}% static · {s.mix.jsPct}% JS · {s.mix.stealthPct}% stealth</td><td>{s.rows[0].provider.name}</td><td>{money(s.rows[0].cost.monthly_cost_usd)}</td><td><a href={`/scenarios/${s.slug}/`}>Open guide →</a></td></tr>)}</tbody></table></div>
+    <div class="scenario-grid">{scenarios.map((s, index) => <a class="panel scenario-card" href={`/scenarios/${s.slug}/`}><span class="eyebrow">SCENARIO {String(index + 1).padStart(2, '0')}</span><h2>{s.name}</h2><p>{s.summary}</p><small>{s.mix.jsPct}% JavaScript · {s.mix.stealthPct}% stealth</small><b>View rankings ↗</b></a>)}</div>
+    <p class="notice">Cost estimates inherit measured success rates only for {liveProviderNames.join(' and ')}. The other {pendingProviderCount} providers are ranked using published pricing assumptions and are marked as awaiting a live run.</p>
+  </div>
+</BaseLayout>
+<style>
+.page-shell { padding-top:38px; }.page-header h1 { margin:8px 0; color:#12223b; font-size:clamp(2.2rem,5vw,3.8rem); letter-spacing:-.065em; }.page-header p { max-width:720px; color:#63748a; line-height:1.7; }.overview { margin:24px 0; }.overview strong { color:#1a2b42; }.subline { display:block; margin-top:4px; color:#748196; font-size:.69rem; }.scenario-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }.scenario-card { display:flex; flex-direction:column; align-items:flex-start; min-height:190px; padding:20px; color:#1c2f48; text-decoration:none; }.scenario-card h2 { margin:10px 0 5px; font-size:1.2rem; }.scenario-card p { color:#62738a; font-size:.8rem; line-height:1.65; }.scenario-card small { color:#77869a; font-size:.7rem; }.scenario-card b { margin-top:auto; padding-top:14px; color:#087e8b; font-size:.76rem; }.notice { margin:20px 0; color:#6b7a8d; font-size:.75rem; line-height:1.7; }
+@media(max-width:650px) { .scenario-grid { grid-template-columns:1fr; } }
+</style>
