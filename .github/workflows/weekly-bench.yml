@@ -66,6 +66,7 @@ jobs:
           SCRAPFLY_API_KEY: ${{ secrets.SCRAPFLY_API_KEY }}
         run: |
           python -m bench.runner --providers "$PROVIDERS" --limit "$LIMIT" \
+            --max-requests-per-provider 40 \
             --merge --save-samples --save-history --output data/results.json
       - name: Validate refreshed results
         run: python bench/validate_data.py

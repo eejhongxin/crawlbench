@@ -23,6 +23,9 @@ class ApifyAdapter(HTTPAdapter):
             "saveMarkdown": True,
         })
 
+    async def fetch(self, item: DatasetItem, timeout_s: float = 90.0):
+        return await super().fetch(item, max(timeout_s, 90.0))
+
     def extract(self, response: HTTPResponse) -> tuple[str, int]:
         row = json.loads(response.body)[0]
         status = row.get("crawl", {}).get("httpStatusCode", row.get("statusCode", response.status))

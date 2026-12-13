@@ -77,7 +77,7 @@ class AdapterTests(unittest.TestCase):
             serialized = request.data.decode() if request.data else request.full_url
             self.assertIn("example.test", serialized)
             if adapter.slug == "firecrawl":
-                self.assertEqual(request.full_url, "https://api.firecrawl.dev/v1/scrape")
+                self.assertEqual(request.full_url, "https://api.firecrawl.dev/v2/scrape")
                 self.assertEqual(request.get_header("Authorization"), "Bearer fc")
                 self.assertEqual(json.loads(request.data), {"url": ITEM.url, "formats": ["markdown"]})
             elif adapter.slug == "apify":
