@@ -12,21 +12,27 @@ function maxMultiplier(provider: NonNullable<ReturnType<typeof getProviderBySlug
 function multClass(value: number) { return value === 1 ? 'multiplier-flat' : value <= 10 ? 'multiplier-mid' : 'multiplier-high'; }
 ---
 <div class="panel table-shell">
-  <div class="table-scroll"><table aria-label="Web-to-Markdown provider benchmark leaderboard">
-    <thead><tr><th>Provider</th><th>Measurement</th><th>Blended effective<br />$/1k pages</th><th>Advertised base<br />$/1k</th><th>Max hidden<br />multiplier</th><th>Live success</th><th>P50 latency</th><th>Cleanliness / structure</th><th>Provider</th></tr></thead>
-    <tbody>{rows.map((p, index) => { const cta = getProviderCta(p); const max = maxMultiplier(p); return <tr>
-      <td><span class="rank">{String(index + 1).padStart(2, '0')}</span> <a class="provider-name" href={`/providers/${p.slug}/`}>{p.name}</a></td>
-      <td><span class={`pill ${p.measurement_status === 'live_measured' ? 'status-live' : 'status-pending'}`}>{p.measurement_status === 'live_measured' ? 'Live measured' : 'Pricing Audited · Live Run Pending'}</span><small class="status-note">{p.measurement_status === 'live_measured' ? p.result.pages_tested + ' URLs' : 'Audited prices; live metrics remain blank'}</small></td>
+  <div class="table-scroll"><table aria-label="Web-to-Markdown provider benchmark leaderboard" class="lb-table">
+    <thead><tr><th class="col-provider">Provider &amp; link</th><th>Blended<br />$/1k</th><th>Base<br />$/1k</th><th>Max<br />mult</th><th>Live<br />success</th><th>P50<br />latency</th><th>Clean /<br />struct</th></tr></thead>
+    <tbody>{rows.map((p, index) => { const cta = getProviderCta(p); const max = maxMultiplier(p); const isLive = p.result.measurement_status === 'live_measured'; return <tr>
+      <td class="col-provider">
+        <div class="prov-head">
+          <span class="rank">{String(index + 1).padStart(2, '0')}</span>
+          <a class="provider-name" href={`/providers/${p.slug}/`}>{p.name}</a>
+          <span class={`pill compact-pill ${isLive ? 'status-live' : 'status-pending'}`}>{isLive ? `Live · ${p.result.pages_tested} URLs` : 'Pricing only'}</span>
+        </div>
+        <div class="prov-actions">
+          <a class={cta.isAffiliate ? 'cta-pill cta-partner' : 'cta-pill cta-direct'} href={cta.href} rel={cta.rel}>{cta.isAffiliate ? 'Partner link ↗' : 'Website ↗'}</a>
+          <a class="details-link" href={`/providers/${p.slug}/`}>Details →</a>
+          {cta.promoNote && <span class="promo-tag">{cta.promoNote}</span>}
+        </div>
+      </td>
       <td class="price">{money(p.result.pricing_benchmark.effective_cost_per_1k_usd, 3)}</td>
       <td>{money(p.cost_per_1k_pages_usd.advertised_base, 3)}</td>
       <td><span class={`pill ${multClass(max)}`}>{max}x</span></td>
-      <td>{p.result.measurement_status === 'live_measured' ? `${metric(p.result.success_rate, '%')}` : '—'}</td>
-      <td>{p.result.measurement_status === 'live_measured' ? `${metric(p.result.p50_ms, ' ms')}` : '—'}</td>
-      <td>{p.result.measurement_status === 'live_measured' ? `${metric(p.result.cleanliness_score)} / ${metric(p.result.structure_fidelity)}` : '—'}</td>
-      <td>
-        <a href={cta.href} rel={cta.rel}>{cta.isAffiliate ? 'Partner link ↗' : 'Website ↗'}</a>
-        {cta.promoNote && <small class="promo-note">{cta.promoNote}</small>}
-      </td>
+      <td>{isLive ? `${metric(p.result.success_rate, '%')}` : '—'}</td>
+      <td>{isLive ? `${metric(p.result.p50_ms, ' ms')}` : '—'}</td>
+      <td>{isLive ? `${metric(p.result.cleanliness_score)} / ${metric(p.result.structure_fidelity)}` : '—'}</td>
     </tr>; })}</tbody>
   </table></div>
   <p class="table-foot">
@@ -39,5 +45,24 @@ function multClass(value: number) { return value === 1 ? 'multiplier-flat' : val
   </p>
 </div>
 <style>
-.table-shell { overflow:hidden; }.table-foot { margin:0; padding:13px 16px; border-top:1px solid #e8edf3; color:#66758a; font-size:.75rem; line-height:1.6; }.rank { color:#8997aa; font:700 .7rem ui-monospace,monospace; margin-right:5px; }.provider-name { color:#142238; font-weight:750; text-decoration:none; }.price { color:#10233f; font-weight:800; }.status-note { display:block; margin-top:5px; color:#738197; font-size:.68rem; }
+.table-shell { overflow:hidden; }
+.lb-table { width:100%; border-collapse:collapse; }
+.lb-table th, .lb-table td { white-space:nowrap; padding:12px 11px; }
+.lb-table .col-provider { white-space:normal; min-width:255px; }
+.prov-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.prov-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:7px; }
+.compact-pill { font-size:.64rem; padding:2px 7px; }
+.cta-pill { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:.7rem; font-weight:750; text-decoration:none; line-height:1.3; }
+.cta-partner { background:#0e7490; color:#fff; box-shadow:0 2px 6px #0e74902e; }
+.cta-partner:hover { background:#155e75; color:#fff; text-decoration:none; }
+.cta-direct { background:#f1f5f9; color:#1e3a5f; border:1px solid #d5e0ec; }
+.cta-direct:hover { background:#e2edf7; color:#0f2744; text-decoration:none; }
+.details-link { font-size:.69rem; font-weight:650; color:#5b6d82; text-decoration:none; }
+.details-link:hover { color:#0e7490; text-decoration:underline; }
+.promo-tag { font-size:.67rem; font-weight:750; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 7px; border-radius:999px; }
+.table-foot { margin:0; padding:13px 16px; border-top:1px solid #e8edf3; color:#66758a; font-size:.75rem; line-height:1.6; }
+.rank { color:#8997aa; font:700 .7rem ui-monospace,monospace; }
+.provider-name { color:#142238; font-weight:750; text-decoration:none; }
+.provider-name:hover { color:#0e7490; text-decoration:underline; }
+.price { color:#10233f; font-weight:800; }
 </style>

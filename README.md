@@ -8,22 +8,22 @@ Two things can break a page budget. First, a JavaScript or stealth request can c
 
 ## Launch snapshot
 
-The [archived run](data/history/2026-12-13.json) was generated on **December 12, 2026 UTC**. The [pricing catalog](data/providers.json) records the same audit date and links to each vendor's sources. See [results.json](data/results.json) for the latest run and per-URL scores.
+The [archived run](data/history/2026-12-13.json) was updated on **December 13, 2026 UTC** with **6 providers measured live** across all 20 public URLs (2 remaining providers await API keys). The [pricing catalog](data/providers.json) records the vendor audit date and links to each vendor's sources. See [results.json](data/results.json) for the latest run and per-URL scores.
 
 | Provider | Evidence | Pass | P50 (ms) | Cleanliness | Structure fidelity | Median tokens | Mean tokens | Modeled USD / 1k successful pages |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Firecrawl | Live measured | 100% | 293.19 | 91.25 | 89.95 | 7,546 | 17,929.45 | $0.99 |
 | Crawl4AI | Live measured | 100% | 6,718.11 | 78.75 | 85.97 | 10,870.5 | 24,283.85 | $0.376 |
+| ScrapingBee | Live measured | 95% | 2,274.48 | 87.37 | 60.94 | 7,705 | 17,745.47 | $0.9504 |
+| Apify | Live measured | 95% | 4,572.35 | 92.63 | 75.02 | 6,772 | 12,115.74 | $1.231579 |
 | Jina Reader | Live measured | 95% | 2,043.68 | 93.42 | 51.87 | 5,594 | 64,854.95 | $3.24275 |
-| Firecrawl | Pricing Audited · API Key Pending | — | — | — | — | — | — | $0.99 |
-| Apify | Pricing Audited · API Key Pending | — | — | — | — | — | — | $1.17 |
-| ScrapingBee | Pricing Audited · API Key Pending | — | — | — | — | — | — | $0.9504 |
+| Tavily Extract | Live measured | 90% | 109.98 | 95.00 | 70.83 | 8,603 | 12,568.50 | $1.866667 |
 | Bright Data | Pricing Audited · API Key Pending | — | — | — | — | — | — | $1.5 |
-| Tavily Extract | Pricing Audited · API Key Pending | — | — | — | — | — | — | $1.866667 |
 | Scrapfly | Pricing Audited · API Key Pending | — | — | — | — | — | — | $0.54 |
 
 **Why the mean matters.** Jina Reader passed 19 of 20 pages with a 2.04s P50. Its median output was 5,594 tokens and its mean rounded to 64,855. On [SQLite's SELECT reference](https://www.sqlite.org/lang_select.html), Jina returned **957,894 tokens** against a raw HTML baseline of **957,857**. That looks like a raw-HTML fallback. The counts establish 0.0% token savings, while the cause remains uncertain. Crawl4AI returned 16,030 tokens on the same page. Inspect `sqlite-select` in the archived run.
 
-**How to read the table.** Pass rate covers all attempts. Latency, quality and token summaries here use passing pages. A dash means no measurement was made. Those six records have `measurement_status: "awaiting_api_key"` and null live metrics. A small public dataset cannot predict performance on every site.
+**How to read the table.** Pass rate covers all attempts. Latency, quality and token summaries here use passing pages. A dash means no measurement was made. Bright Data and Scrapfly currently have `measurement_status: "awaiting_api_key"` and null live metrics. A small public dataset cannot predict performance on every site.
 
 **How to read the costs.** The [model](bench/cost_model.py) prices 100,000 attempted pages per month at 60% static, 30% JavaScript and 10% stealth. It accounts for HTTP-error billing, uses observed success rates where available and assumes full success for pricing-only rows. Jina's estimate uses the rounded mean output size. The calculator also lets you try the median. Crawl4AI includes estimated server and proxy costs. Plan minimums, free credits, discounts and downstream LLM inference are excluded.
 

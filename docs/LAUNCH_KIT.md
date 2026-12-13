@@ -2,13 +2,13 @@
 
 Use these after the [site](https://crawlbench.dev) and [repository](https://github.com/eejhongxin/crawlbench) are public. Open both while signed out. Check each community's posting rules and keep the disclosure with the post.
 
-The figures below describe the [launch snapshot](../data/history/2026-12-13.json), generated December 12, 2026 UTC. The [provider catalog](../data/providers.json) supplies the pricing assumptions. If [results.json](../data/results.json) has moved on, keep the historical framing or update the figures together.
+The figures below describe the [launch snapshot](../data/history/2026-12-13.json), updated December 13, 2026 UTC (6 providers measured live: Firecrawl, Apify, ScrapingBee, Jina Reader, Tavily Extract, and Crawl4AI; 2 providers pricing-only). The [provider catalog](../data/providers.json) supplies the pricing assumptions. If [results.json](../data/results.json) has moved on, keep the historical framing or update the figures together.
 
 ## Show HN
 
 **Title**
 
-Show HN: CrawlBench – An open-source 20-URL benchmark for web-to-Markdown tools
+Show HN: CrawlBench – Open-source 20-URL benchmark & hidden-cost calculator for web-to-Markdown APIs
 
 **Submission URL**
 
@@ -16,15 +16,18 @@ https://crawlbench.dev
 
 **First comment**
 
-I built a 20-URL harness to answer a question I kept running into when budgeting for agents. What does a successful fetch actually put into the model's context?
+I built a 20-URL open-source harness to answer two questions I kept running into when budgeting for AI agents: what does a successful fetch actually put into the model's context, and what do JS/stealth credit multipliers do to the monthly bill?
 
-On sqlite.org's SELECT reference, Jina Reader returned 957,894 tokens. The raw HTML baseline was 957,857. That looks like a raw-HTML fallback, though I can't tell what happened inside the service. The page passed the extraction checks with 0.0% token savings. Crawl4AI returned 16,030 tokens on the same URL.
+Six providers are measured live in the current run (Firecrawl, Crawl4AI, ScrapingBee, Apify, Jina Reader, and Tavily Extract), with Bright Data and Scrapfly currently pricing-only while awaiting keys:
 
-There's another surprise on the billing side. ScrapingBee's published pricing goes from 1x for a static request to 5x for JavaScript and 75x for stealth. The calculator lets you change the page mix and see the effect on the bill.
+- Firecrawl and self-hosted Crawl4AI both passed 20/20 URLs (Firecrawl: 293 ms P50, 90.0 structure fidelity at flat $0.99/1k; Crawl4AI: 6.72s P50, 86.0 structure fidelity at modeled $0.376/1k).
+- Tavily Extract was fastest (110 ms P50, 95.0 cleanliness, 100% table fidelity) but passed 90% of the suite.
+- On sqlite.org's SELECT reference, Jina Reader returned 957,894 tokens against a raw HTML baseline of 957,857 (0.0% token savings, pulling its mean to 64,855 vs 5,594 median), while Crawl4AI returned 16,030 tokens.
+- On the billing side, ScrapingBee's audited pricing scales from 1x static ($0.099/1k) to 5x JS and 75x stealth ($7.425/1k). The calculator lets you adjust the static/JS/stealth mix and see the real bill.
 
-The launch run covered Jina Reader and self-hosted Crawl4AI. Six other providers have audited pricing and blank performance fields while I wait for keys. The dataset is small, so I'd especially like feedback on the pass criteria. Should a page that preserves the keywords but loses the structure count as a success?
+The dataset is small, so I'd especially like feedback on the scoring heuristics—should a page that preserves expected keywords but drops fenced code blocks or tables still count as passing?
 
-The runner, scoring code and per-page results are at https://github.com/eejhongxin/crawlbench. Some outgoing provider links may earn a commission. They don't affect scoring or placement.
+The runner, scoring code, and per-page results are at https://github.com/eejhongxin/crawlbench. Some outgoing provider links may earn a commission; they don't affect scoring or rankings.
 
 ## Reddit
 
