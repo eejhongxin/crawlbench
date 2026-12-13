@@ -24,7 +24,7 @@ Publish and check the public pages before applying to partner programs. Referral
 | Root directory / 根目录 | `site` |
 | Build command / 构建命令 | `npm run build` |
 | Build output directory / 输出目录 | `dist` |
-| Optional environment variable / 可选环境变量 | `SITE_URL=https://crawlbench.pages.dev` |
+| Optional environment variable / 可选环境变量 | `SITE_URL=https://crawlbench.dev` |
 
 若实际分配的域名不同，请将 `SITE_URL` 设为实际生产地址。切换自定义域名时，先在 Pages 绑定域名并确认 HTTPS 可用，再设置 `SITE_URL=https://crawlbench.dev` 并重新部署。使用站点根地址，不带路径。
 
@@ -46,9 +46,9 @@ Add a URL-prefix property for the production URL and verify ownership. If using 
 
 **Bing Webmaster Tools** — [打开站长工具 / Open Webmaster Tools](https://www.bing.com/webmasters/)
 
-导入已验证的 Google 资源，或手动添加并验证站点。在“站点地图”提交 `https://crawlbench.pages.dev/sitemap.xml`。如已切换域名，改用新地址。用 URL 检查工具确认抓取状态。
+导入已验证的 Google 资源，或手动添加并验证站点。在“站点地图”提交 `https://crawlbench.dev/sitemap.xml`。如已切换域名，改用新地址。用 URL 检查工具确认抓取状态。
 
-Import the verified Google property or add and verify the site manually. Submit `https://crawlbench.pages.dev/sitemap.xml` in **Sitemaps**, substituting the active origin when needed. Check crawl status with URL Inspection.
+Import the verified Google property or add and verify the site manually. Submit `https://crawlbench.dev/sitemap.xml` in **Sitemaps**, substituting the active origin when needed. Check crawl status with URL Inspection.
 
 关注 ChatGPT Search 时，建议同时检查 Bing 收录与 `OAI-SearchBot` 的可访问性。提交站点地图并不保证收录或引用。更换域名后，在两个平台重新验证并提交。
 
@@ -56,16 +56,16 @@ For ChatGPT Search discovery, check both Bing indexing and access for `OAI-Searc
 
 ## 3. 四家合作申请 / Four partner applications
 
-申请时填写真实姓名、所在地、站点地址和推广渠道。准备好 [项目源码](https://github.com/eejhongxin/crawlbench) 和 [方法说明](https://crawlbench.pages.dev/methodology/)。没有流量数据时说明项目刚上线。通过审核后，复制后台生成的专属推荐链接。
+申请时填写真实姓名、所在地、站点地址和推广渠道。准备好 [项目源码](https://github.com/eejhongxin/crawlbench) 和 [方法说明](https://crawlbench.dev/methodology/)。没有流量数据时说明项目刚上线。通过审核后，复制后台生成的专属推荐链接。
 
 Use accurate identity, location, website and channel information. Link the repository and methodology. Describe a new site as newly launched if traffic figures are unavailable. After approval, copy the referral URL assigned to your account. The links below open applications.
 
 | 品牌 / Vendor | 申请入口 / Apply | 展示页面 / Example placement |
 | --- | --- | --- |
-| Firecrawl | [Dub Partners](https://partners.dub.co/firecrawl) | [Firecrawl profile](https://crawlbench.pages.dev/providers/firecrawl/) |
-| Apify | [Apify Affiliate](https://apify.com/partners/affiliate) | [Apify vs Firecrawl](https://crawlbench.pages.dev/compare/apify-vs-firecrawl/) |
-| ScrapingBee | [ScrapingBee / FirstPromoter](https://www.scrapingbee.com/affiliates/) | [ScrapingBee profile](https://crawlbench.pages.dev/providers/scrapingbee/) |
-| Bright Data | [Bright Data / PartnerStack](https://brightdata.com/affiliate) | [Bright Data profile](https://crawlbench.pages.dev/providers/brightdata/) |
+| Firecrawl | [Dub Partners](https://partners.dub.co/firecrawl) | [Firecrawl profile](https://crawlbench.dev/providers/firecrawl/) |
+| Apify | [Apify Affiliate](https://apify.com/partners/affiliate) | [Apify vs Firecrawl](https://crawlbench.dev/compare/apify-vs-firecrawl/) |
+| ScrapingBee | [ScrapingBee / FirstPromoter](https://www.scrapingbee.com/affiliates/) | [ScrapingBee profile](https://crawlbench.dev/providers/scrapingbee/) |
+| Bright Data | [Bright Data / PartnerStack](https://brightdata.com/affiliate) | [Bright Data profile](https://crawlbench.dev/providers/brightdata/) |
 
 ### 收款设置 / Payout setup
 

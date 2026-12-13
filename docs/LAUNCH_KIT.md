@@ -1,6 +1,6 @@
 # CrawlBench launch drafts
 
-Use these after the [site](https://crawlbench.pages.dev) and [repository](https://github.com/eejhongxin/crawlbench) are public. Open both while signed out. Check each community's posting rules and keep the disclosure with the post.
+Use these after the [site](https://crawlbench.dev) and [repository](https://github.com/eejhongxin/crawlbench) are public. Open both while signed out. Check each community's posting rules and keep the disclosure with the post.
 
 The figures below describe the [launch snapshot](../data/history/2026-12-13.json), generated December 12, 2026 UTC. The [provider catalog](../data/providers.json) supplies the pricing assumptions. If [results.json](../data/results.json) has moved on, keep the historical framing or update the figures together.
 
@@ -12,7 +12,7 @@ Show HN: CrawlBench – An open-source 20-URL benchmark for web-to-Markdown tool
 
 **Submission URL**
 
-https://crawlbench.pages.dev
+https://crawlbench.dev
 
 **First comment**
 
@@ -40,7 +40,7 @@ I ran Jina Reader and self-hosted Crawl4AI over the same 20 public URLs. The inp
 
 On the SQLite SELECT reference, the raw HTML measured 957,857 tokens. Jina's output measured 957,894 and Crawl4AI's measured 16,030. Across Jina's passing pages, the median was 5,594 tokens and the mean was 64,854.95. These are the benchmark's token counts. Your model's tokenizer can give different values.
 
-I put the [per-page scores](https://crawlbench.pages.dev/providers/jina/) and [Python harness](https://github.com/eejhongxin/crawlbench) online. I'm curious where people put a size check in a local RAG pipeline. Do you reject documents close to raw HTML size, re-extract them, or cap the number of chunks per source?
+I put the [per-page scores](https://crawlbench.dev/providers/jina/) and [Python harness](https://github.com/eejhongxin/crawlbench) online. I'm curious where people put a size check in a local RAG pipeline. Do you reject documents close to raw HTML size, re-extract them, or cap the number of chunks per source?
 
 I maintain CrawlBench. Some provider links may earn a commission, which has no effect on the scores.
 
@@ -54,7 +54,7 @@ I built a calculator for the gap between advertised request prices and an agent'
 
 The ScrapingBee entry in my pricing audit lists $0.099 per 1,000 static pages, $0.495 for JavaScript and $7.425 for stealth. Those are 1x, 5x and 75x on the same reference plan. A single price per request left me guessing what my agent would spend.
 
-I built [CrawlBench's calculator](https://crawlbench.pages.dev/#calculator) so you can change the shares of static, browser-rendered and stealth pages. It also accounts for whether a provider bills HTTP errors. The launch snapshot includes measured pass rates for Crawl4AI (100%) and Jina Reader (95%). Six providers, including ScrapingBee, have pricing only. Their modeled costs assume full success.
+I built [CrawlBench's calculator](https://crawlbench.dev/#calculator) so you can change the shares of static, browser-rendered and stealth pages. It also accounts for whether a provider bills HTTP errors. The launch snapshot includes measured pass rates for Crawl4AI (100%) and Jina Reader (95%). Six providers, including ScrapingBee, have pricing only. Their modeled costs assume full success.
 
 Which part of your extraction bill is hardest to estimate in advance? I'd like to know what to add to the [open cost model](https://github.com/eejhongxin/crawlbench/blob/main/bench/cost_model.py).
 
@@ -72,7 +72,7 @@ I wrote a small benchmark for the extraction step in a RAG pipeline. It checks p
 
 The launch run gave Jina Reader 93.42 for cleanliness and 51.87 for structure fidelity. Crawl4AI scored 78.75 and 85.97 respectively. On the SQLite SELECT reference, Jina passed with a structure score of 0.0. These are extraction heuristics. I haven't measured retrieval accuracy downstream.
 
-You can compare [captured Markdown excerpts](https://crawlbench.pages.dev/) and inspect the [scorer](https://github.com/eejhongxin/crawlbench/blob/main/bench/scoring.py). What would you test after splitting a table or fenced code block to tell whether its context survived?
+You can compare [captured Markdown excerpts](https://crawlbench.dev/) and inspect the [scorer](https://github.com/eejhongxin/crawlbench/blob/main/bench/scoring.py). What would you test after splitting a table or fenced code block to tell whether its context survived?
 
 I maintain the project. Some outbound provider links may pay a commission. The scorer has no affiliate inputs.
 
@@ -93,5 +93,5 @@ In this walkthrough I'll reproduce the comparison using [CrawlBench](https://git
 1. Start with the [20 public URLs](https://github.com/eejhongxin/crawlbench/blob/main/data/dataset.json). Explain the expected keywords, minimum length and structure checks on `sqlite-select`.
 2. Run `jina,crawl4ai` using the README's request cap. Walk through how the raw HTML baseline is cached and why the tokenizer matters.
 3. Read the [archived records](https://github.com/eejhongxin/crawlbench/blob/main/data/history/2026-12-13.json). Compare pass, token savings, cleanliness and structure. Explain what would be needed to confirm a raw-HTML fallback.
-4. Switch the [calculator](https://crawlbench.pages.dev/#calculator) between median and mean output. Contrast token billing with ScrapingBee's 5x JavaScript and 75x stealth rates. Label those rates as catalog inputs.
+4. Switch the [calculator](https://crawlbench.dev/#calculator) between median and mean output. Contrast token billing with ScrapingBee's 5x JavaScript and 75x stealth rates. Label those rates as catalog inputs.
 5. Close with the limits of a small dataset, the six pending API keys and a proposed follow-up measuring retrieval after chunking.

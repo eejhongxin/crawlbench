@@ -1,6 +1,6 @@
 # CrawlBench
 
-[Explore the benchmark](https://crawlbench.pages.dev) · [Cost calculator](https://crawlbench.pages.dev/#calculator) · [Methodology](https://crawlbench.pages.dev/methodology/) · [Source](https://github.com/eejhongxin/crawlbench)
+[Explore the benchmark](https://crawlbench.dev) · [Cost calculator](https://crawlbench.dev/#calculator) · [Methodology](https://crawlbench.dev/methodology/) · [Source](https://github.com/eejhongxin/crawlbench)
 
 CrawlBench is an open-source benchmark for web-to-Markdown tools used by AI agents. Run the same 20 public URLs through different providers, inspect the Markdown, and estimate the cost per 1,000 successful pages.
 
@@ -92,7 +92,7 @@ This small check can consume credits for **every configured provider**. Select a
 | [.github/workflows/](.github/workflows/) | Pull request checks and Monday 03:00 UTC refreshes on `main` |
 | [docs/](docs/) | [Deployment and affiliate setup](docs/AFFILIATE_PLAYBOOK.md) and [launch drafts](docs/LAUNCH_KIT.md) |
 
-Cloudflare Pages builds from `site/` and publishes `dist/`. `SITE_URL` defaults to `https://crawlbench.pages.dev`. Set it to your production origin when moving domains. The weekly workflow validates the refreshed data and tests the static build before syncing changed results to `main`.
+Cloudflare Pages builds from `site/` and publishes `dist/`. `SITE_URL` defaults to `https://crawlbench.dev`. Set it to your production origin when moving domains. The weekly workflow validates the refreshed data and tests the static build before syncing changed results to `main`.
 
 ## Disclosure and license
 
