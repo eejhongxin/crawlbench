@@ -23,6 +23,7 @@ const schemas = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta name="theme-color" content="#0b1324" />
+    <meta name="google-site-verification" content="p-do83UV68_0ZqMrxjIOjF38XUyvZZZ68OVgxcRCsEk" />
     <title>{title}</title>
     {schemas.filter(Boolean).map(schema => <script type="application/ld+json" set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />)}
     {analyticsToken && <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: analyticsToken })} />}
