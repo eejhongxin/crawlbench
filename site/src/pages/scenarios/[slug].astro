@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, getScenarios, money, metric } from '../../lib/bench-data.ts';
+import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, getScenarios, money, metric } from '../../lib/bench-data.ts';
 export function getStaticPaths() { return getScenarios().map(scenario => ({ params: { slug: scenario.slug }, props: { scenario } })); }
 const { scenario } = Astro.props;
 const snapshot = getBenchmarkSnapshot();
@@ -16,7 +16,14 @@ const faq = [
   { '@type': 'Question', name: `What is the main trade-off in ${scenario.name.toLowerCase()}?`, acceptedAnswer: { '@type': 'Answer', text: scenario.tradeoff } },
 ];
 const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
-const datasetSchema = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${scenario.name} provider rankings`, description: scenario.summary, url: new URL(`/scenarios/${scenario.slug}/`, Astro.site).toString(), variableMeasured: ['Monthly modeled cost', 'Effective cost per 1,000 pages', 'Provider live status', 'Structure fidelity'] };
+const datasetSchema = buildDatasetSchema({
+  name: `${scenario.name} provider rankings`,
+  description: scenario.summary,
+  url: new URL(`/scenarios/${scenario.slug}/`, Astro.site).toString(),
+  dateModified: displayDate(snapshot.generatedAt, snapshot.pricingVerifiedAt),
+  variableMeasured: ['Monthly modeled cost', 'Effective cost per 1,000 pages', 'Provider live status', 'Structure fidelity'],
+  site: Astro.site,
+});
 const livePairs = getAllComparisonPairs().filter(pair => pair.a.result.measurement_status === 'live_measured' || pair.b.result.measurement_status === 'live_measured').slice(0, 5);
 const topRow = scenario.rows[0];
 const answerFirst = scenario.slug === 'best-for-tables-and-code'

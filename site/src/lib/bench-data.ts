@@ -173,3 +173,62 @@ export function getDefaultWorkload() {
     successRateAssumption: reference.success_rate_assumption,
   };
 }
+
+export function formatList(names: string[]) {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+}
+
+export function buildDatasetSchema(opts: {
+  name: string;
+  description: string;
+  url: string;
+  dateModified: string;
+  variableMeasured: string[];
+  site?: URL;
+}) {
+  const origin = (opts.site?.toString() ?? 'https://crawlbench.dev').replace(/\/$/, '');
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Dataset',
+    name: opts.name,
+    description: opts.description,
+    url: opts.url,
+    license: 'https://opensource.org/licenses/MIT',
+    isAccessibleForFree: true,
+    creator: {
+      '@type': 'Organization',
+      name: 'CrawlBench',
+      url: origin,
+    },
+    dateModified: opts.dateModified,
+    variableMeasured: opts.variableMeasured,
+    distribution: [
+      {
+        '@type': 'DataDownload',
+        name: 'CrawlBench live benchmark results (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: 'https://raw.githubusercontent.com/eejhongxin/crawlbench/main/data/results.json',
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'CrawlBench provider pricing catalog (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: 'https://raw.githubusercontent.com/eejhongxin/crawlbench/main/data/providers.json',
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'CrawlBench 20-URL public dataset (JSON)',
+        encodingFormat: 'application/json',
+        contentUrl: 'https://raw.githubusercontent.com/eejhongxin/crawlbench/main/data/dataset.json',
+      },
+      {
+        '@type': 'DataDownload',
+        name: 'CrawlBench full Markdown digest (llms-full.txt)',
+        encodingFormat: 'text/plain',
+        contentUrl: `${origin}/llms-full.txt`,
+      },
+    ],
+  };
+}

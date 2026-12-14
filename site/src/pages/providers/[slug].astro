@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getAllComparisonPairs, getBenchmarkSnapshot, getProviderBySlug, getProviderSamples, money, metric, prettyCategory } from '../../lib/bench-data.ts';
+import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getProviderBySlug, getProviderSamples, money, metric, prettyCategory } from '../../lib/bench-data.ts';
 import { getProviderCta } from '../../lib/monetization.ts';
 export function getStaticPaths() { return getBenchmarkSnapshot().providers.map(provider => ({ params: { slug: provider.slug } })); }
 const provider = getProviderBySlug(Astro.params.slug ?? '')!;
@@ -18,7 +18,14 @@ const faq = [
   { '@type': 'Question', name: `What does ${provider.name} cost for JavaScript and stealth pages?`, acceptedAnswer: { '@type': 'Answer', text: `The audited catalog lists ${money(provider.cost_per_1k_pages_usd.js_render, 3)} per 1,000 JavaScript pages and ${money(provider.cost_per_1k_pages_usd.stealth_antibot, 3)} per 1,000 stealth pages. These prices are estimates based on the listed reference plan.` } },
 ];
 const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
-const datasetSchema = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${provider.name} CrawlBench results`, description: live ? `${provider.name} per-URL results from the public ${snapshot.items.length}-page CrawlBench dataset.` : `${provider.name} audited provider pricing. Live performance measurements are pending.`, url: new URL(`/providers/${provider.slug}/`, Astro.site).toString(), variableMeasured: live ? ['Success rate', 'Latency', 'Tokens', 'Cleanliness', 'Structure fidelity'] : ['Published pricing', 'Workload cost estimate'] };
+const datasetSchema = buildDatasetSchema({
+  name: `${provider.name} CrawlBench results`,
+  description: live ? `${provider.name} per-URL results from the public ${snapshot.items.length}-page CrawlBench dataset.` : `${provider.name} audited provider pricing. Live performance measurements are pending.`,
+  url: new URL(`/providers/${provider.slug}/`, Astro.site).toString(),
+  dateModified: displayDate(result.run_at ?? snapshot.generatedAt, snapshot.pricingVerifiedAt),
+  variableMeasured: live ? ['Success rate', 'Latency', 'Tokens', 'Cleanliness', 'Structure fidelity'] : ['Published pricing', 'Workload cost estimate'],
+  site: Astro.site,
+});
 const maxMultiplier = Math.max(...Object.values(provider.multipliers).filter(value => typeof value === 'number'));
 ---
 <BaseLayout title={`${provider.name} Pricing & Benchmark Results | CrawlBench`} description={`See ${provider.name} audited pricing, JS and stealth multipliers, ${live ? 'live per-URL benchmark metrics' : 'honest pending live status'}, and reproducible comparison pages.`} jsonLd={[datasetSchema, faqSchema]}>

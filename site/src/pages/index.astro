@@ -3,7 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import LeaderboardTable from '../components/LeaderboardTable.astro';
 import CostCalculatorWidget from '../components/CostCalculatorWidget.astro';
 import SampleDiffViewer from '../components/SampleDiffViewer.astro';
-import { displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getScenarios, money } from '../lib/bench-data.ts';
+import { buildDatasetSchema, displayDate, formatList, getAllComparisonPairs, getBenchmarkSnapshot, getScenarios, money } from '../lib/bench-data.ts';
 import { balanced } from '../lib/cost-model.ts';
 const snapshot = getBenchmarkSnapshot();
 const scenarios = getScenarios();
@@ -13,7 +13,6 @@ const jina = snapshot.providers.find(p => p.slug === 'jina')!;
 const firecrawl = snapshot.providers.find(p => p.slug === 'firecrawl')!;
 const brightdata = snapshot.providers.find(p => p.slug === 'brightdata')!;
 const liveProviderNames = snapshot.providers.filter(p => p.result.measurement_status === 'live_measured').map(p => p.name);
-const formatList = (names: string[]) => names.length <= 1 ? (names[0] ?? '') : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
 const namedMultiplier = (slug: string) => Math.max(...Object.values(snapshot.providers.find(p => p.slug === slug)!.multipliers).filter(value => typeof value === 'number'));
 const liveDate = displayDate(snapshot.generatedAt, snapshot.pricingVerifiedAt);
 const answer = firecrawl.result.measurement_status === 'live_measured'
@@ -24,7 +23,14 @@ const faq = [
   { '@type': 'Question', name: 'Are all provider performance metrics measured live?', acceptedAnswer: { '@type': 'Answer', text: `No. Live measured results are available for ${liveProviderNames.join(', ')}. Other providers display pricing estimates and pending status, with live performance columns left blank.` } },
   { '@type': 'Question', name: 'How are benchmark results reproduced?', acceptedAnswer: { '@type': 'Answer', text: `CrawlBench publishes a ${snapshot.items.length}-URL dataset, an open-source Python benchmark engine, scoring rules, and captured Markdown excerpts for measured runs.` } },
 ];
-const datasetSchema = { '@context': 'https://schema.org', '@type': 'Dataset', name: 'CrawlBench Web-to-Markdown Benchmark Dataset', description: `A public ${snapshot.items.length}-URL reproducible web extraction benchmark spanning static docs, tables, code, JavaScript apps, and multilingual long-form pages.`, url: new URL('/methodology/', Astro.site).toString(), creator: { '@type': 'Organization', name: 'CrawlBench' }, dateModified: snapshot.generatedAt?.slice(0, 10) ?? snapshot.pricingVerifiedAt, variableMeasured: ['Success rate', 'P50 latency', 'Token savings', 'Cleanliness', 'Structure fidelity'], distribution: snapshot.items.map(item => item.url) };
+const datasetSchema = buildDatasetSchema({
+  name: 'CrawlBench Web-to-Markdown Benchmark Dataset',
+  description: `A public ${snapshot.items.length}-URL reproducible web extraction benchmark spanning static docs, tables, code, JavaScript apps, and multilingual long-form pages.`,
+  url: new URL('/methodology/', Astro.site).toString(),
+  dateModified: liveDate,
+  variableMeasured: ['Success rate', 'P50 latency', 'Token savings', 'Cleanliness', 'Structure fidelity'],
+  site: Astro.site,
+});
 const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
 const pairs = getAllComparisonPairs();
 const featured = ['crawl4ai-vs-jina', 'apify-vs-firecrawl', 'brightdata-vs-scrapingbee', 'crawl4ai-vs-scrapfly'].map(slug => pairs.find(pair => pair.pairSlug === slug)).filter(Boolean);

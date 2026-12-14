@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, money, metric, providerCost } from '../../lib/bench-data.ts';
+import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, money, metric, providerCost } from '../../lib/bench-data.ts';
 import { getProviderCta } from '../../lib/monetization.ts';
 import { balanced, presets } from '../../lib/cost-model.ts';
 export function getStaticPaths() {
@@ -29,7 +29,14 @@ const faq = [
   { '@type': 'Question', name: `Are ${a.name} and ${b.name} performance scores both live measured?`, acceptedAnswer: { '@type': 'Answer', text: [a, b].map(p => `${p.name}: ${p.result.measurement_status === 'live_measured' ? 'live measured' : 'pricing audited, live run pending'}`).join('. ') + '.' } },
   { '@type': 'Question', name: 'How should I interpret the hidden multiplier?', acceptedAnswer: { '@type': 'Answer', text: 'The maximum listed multiplier comes from the provider pricing catalog. The workload calculator blends static, JavaScript, and stealth page shares using those rates.' } },
 ];
-const datasetSchema = { '@context': 'https://schema.org', '@type': 'Dataset', name: `${a.name} vs ${b.name} web extraction comparison`, description: 'A reproducible comparison from the CrawlBench public URL dataset and audited provider price catalog.', url: new URL(`/compare/${Astro.params.pair}/`, Astro.site).toString(), variableMeasured: ['Effective cost', 'Success rate', 'Latency', 'Cleanliness', 'Structure fidelity'] };
+const datasetSchema = buildDatasetSchema({
+  name: `${a.name} vs ${b.name} web extraction comparison`,
+  description: 'A reproducible comparison from the CrawlBench public URL dataset and audited provider price catalog.',
+  url: new URL(`/compare/${Astro.params.pair}/`, Astro.site).toString(),
+  dateModified: displayDate(snapshot.generatedAt, snapshot.pricingVerifiedAt),
+  variableMeasured: ['Effective cost', 'Success rate', 'Latency', 'Cleanliness', 'Structure fidelity'],
+  site: Astro.site,
+});
 const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
 ---
 <BaseLayout title={`${a.name} vs ${b.name}: Cost & Benchmark Comparison | CrawlBench`} description={`Compare ${a.name} and ${b.name} workload-adjusted pricing, hidden multipliers, and available live benchmark results.`} jsonLd={[datasetSchema, faqSchema]}>

@@ -1,20 +1,27 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getBenchmarkSnapshot, displayDate, prettyCategory } from '../lib/bench-data.ts';
+import { buildDatasetSchema, displayDate, formatList, getBenchmarkSnapshot, prettyCategory } from '../lib/bench-data.ts';
 const snapshot = getBenchmarkSnapshot();
 const faq = [
   { '@type': 'Question', name: 'How is page success scored?', acceptedAnswer: { '@type': 'Answer', text: 'A page passes when the provider request succeeds with HTTP 2xx, output meets the dataset minimum word count, at least 60 percent of expected keywords match, and the output does not trigger the bot-block guard.' } },
   { '@type': 'Question', name: 'How is structure fidelity calculated?', acceptedAnswer: { '@type': 'Answer', text: 'Structure fidelity averages heading presence with table fidelity and code fidelity when the dataset item expects those structures. Heading score is 100 for two or more headings, 85 for one, and zero for none.' } },
   { '@type': 'Question', name: 'Are pending providers assigned estimated quality scores?', acceptedAnswer: { '@type': 'Answer', text: 'No. Pending providers have no live measurement values and render em dashes for performance metrics. Pricing estimates use audited provider catalog values only.' } },
 ];
-const datasetSchema = { '@context': 'https://schema.org', '@type': 'Dataset', name: 'CrawlBench public URL dataset', description: `${snapshot.items.length} publicly accessible URLs used for reproducible web-to-Markdown extraction tests.`, url: new URL('/methodology/', Astro.site).toString(), dateModified: displayDate(snapshot.generatedAt, snapshot.pricingVerifiedAt), variableMeasured: ['Success rate', 'Latency', 'Markdown token count', 'Token savings', 'Cleanliness', 'Structure fidelity'], distribution: snapshot.items.map(item => item.url) };
+const datasetSchema = buildDatasetSchema({
+  name: 'CrawlBench public URL dataset',
+  description: `${snapshot.items.length} publicly accessible URLs used for reproducible web-to-Markdown extraction tests.`,
+  url: new URL('/methodology/', Astro.site).toString(),
+  dateModified: displayDate(snapshot.generatedAt, snapshot.pricingVerifiedAt),
+  variableMeasured: ['Success rate', 'Latency', 'Markdown token count', 'Token savings', 'Cleanliness', 'Structure fidelity'],
+  site: Astro.site,
+});
 const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
 const liveProviders = snapshot.providers.filter(provider => provider.result.measurement_status === 'live_measured');
 const reproductionProvider = liveProviders.find(provider => provider.slug === 'crawl4ai') ?? liveProviders[0] ?? snapshot.providers[0];
 ---
 <BaseLayout title="Benchmark Methodology & Dataset | CrawlBench" description="Read the public CrawlBench dataset, benchmark scoring formulas, bot-block guard, and reproduction instructions." jsonLd={[datasetSchema, faqSchema]}>
   <div class="shell page-shell"><header class="page-header"><span class="eyebrow">Reproducibility · Open methodology</span><h1>How CrawlBench measures extraction.</h1><p>Every benchmark URL, scoring rule, price assumption, and live-data status is visible. This site renders directly from the repository’s provider catalog, dataset, result snapshot, and captured Markdown files at build time.</p><div class="audit-row"><span>Pricing verified <strong>{snapshot.pricingVerifiedAt}</strong></span><span>Benchmark generated <strong>{displayDate(snapshot.generatedAt)}</strong></span><span>URLs <strong>{snapshot.items.length}</strong></span></div></header>
-    <section class="panel explanation"><span class="eyebrow">Measurement boundary</span><h2>Measured results and pricing estimates are separate</h2><p>Only entries with <code>measurement_status: live_measured</code> expose live latency, success, token, or fidelity metrics. Pending providers display audited reference plan pricing and modeled workload costs. Their live metric cells remain blank.</p><p>The currently live-measured providers are {liveProviders.map(provider => provider.name).join(' and ')}. Their page-level result rows, category pass rates, run dates, and captured samples link from their provider profiles.</p></section>
+    <section class="panel explanation"><span class="eyebrow">Measurement boundary</span><h2>Measured results and pricing estimates are separate</h2><p>Only entries with <code>measurement_status: live_measured</code> expose live latency, success, token, or fidelity metrics. Pending providers display audited reference plan pricing and modeled workload costs. Their live metric cells remain blank.</p><p>The currently live-measured providers are {formatList(liveProviders.map(provider => provider.name))}. Their page-level result rows, category pass rates, run dates, and captured samples link from their provider profiles.</p></section>
     <section class="section"><div class="section-heading"><div><span class="eyebrow">Five measured dimensions</span><h2>Metric definitions</h2></div></div><div class="metric-definitions">
       <article class="panel"><b>01 · Page success</b><p>Pass requires a successful request, HTTP status 200–299, at least the dataset item’s minimum word count, at least 0.60 expected-keyword hit ratio, and no bot-block interstitial detection.</p></article>
       <article class="panel"><b>02 · Latency</b><p>Per-page response latency is recorded in milliseconds. Provider P50 and P95 summaries are calculated from passing page results. Failed pages remain visible in per-URL tables.</p></article>

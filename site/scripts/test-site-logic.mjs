@@ -225,6 +225,21 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
     assert.doesNotMatch(html, /\b(?:NaN|undefined|null)\b/i, `${relativePath} contains a leaked placeholder`);
     assert.match(html, /<table\b/i, `${relativePath} must contain its static data table`);
     assert.match(html, /application\/ld\+json/i, `${relativePath} must contain static JSON-LD`);
+    const jsonLdBlocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+      .map(match => JSON.parse(match[1]));
+    const datasetSchemas = jsonLdBlocks.filter(block => block['@type'] === 'Dataset');
+    assert.ok(datasetSchemas.length >= 1, `${relativePath} must contain a Dataset JSON-LD block`);
+    for (const ds of datasetSchemas) {
+      assert.ok(typeof ds.license === 'string' && ds.license.startsWith('https://'), `${relativePath} Dataset missing license`);
+      assert.equal(ds.creator?.['@type'], 'Organization', `${relativePath} Dataset missing creator`);
+      assert.ok(typeof ds.creator?.name === 'string' && ds.creator.name.length > 0, `${relativePath} Dataset missing creator.name`);
+      assert.ok(Array.isArray(ds.distribution) && ds.distribution.length >= 1, `${relativePath} Dataset missing distribution`);
+      for (const dist of ds.distribution) {
+        assert.equal(dist['@type'], 'DataDownload', `${relativePath} distribution item must be DataDownload`);
+        assert.ok(typeof dist.encodingFormat === 'string' && dist.encodingFormat.length > 0, `${relativePath} distribution missing encodingFormat`);
+        assert.ok(typeof dist.contentUrl === 'string' && dist.contentUrl.startsWith('https://'), `${relativePath} distribution missing contentUrl`);
+      }
+    }
   }
 
   const home = readFileSync(`${distRoot}/index.html`, 'utf8');
