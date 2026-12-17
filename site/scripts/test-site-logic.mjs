@@ -266,6 +266,9 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
   }
 
   const allHtmlFiles = readdirSync(distRoot, { recursive: true })
-    .filter(relativePath => typeof relativePath === 'string' && relativePath.endsWith('.html'));
+    .filter(relativePath => typeof relativePath === 'string' && relativePath.endsWith('.html') && relativePath !== '404.html');
   assert.equal(allHtmlFiles.length, 44, `expected 44 static HTML routes, found ${allHtmlFiles.length}`);
+  assert.ok(existsSync(`${distRoot}/404.html`), 'missing dist/404.html to prevent Cloudflare Pages SPA 200 fallback');
+  assert.match(readFileSync(`${distRoot}/404.html`, 'utf8'), /name="robots"\s+content="noindex"/i, '404.html must carry noindex');
+  assert.doesNotMatch(home, /\/providers\/\$\{/, 'homepage script must not expose literal template URL /providers/${...} to crawlers');
 });

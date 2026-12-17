@@ -1,0 +1,26 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Page Not Found | CrawlBench" description="The requested CrawlBench page does not exist.">
+  <meta slot="head" name="robots" content="noindex" />
+  <div class="shell not-found">
+    <span class="eyebrow">HTTP 404</span>
+    <h1>Page not found.</h1>
+    <p>The page you requested does not exist on CrawlBench. Explore the live leaderboard, hidden-cost calculator, or all 28 provider comparisons below.</p>
+    <div class="nf-actions">
+      <a class="nf-primary" href="/">Go to Leaderboard →</a>
+      <a class="nf-secondary" href="/compare/">Browse 28 Comparisons</a>
+      <a class="nf-secondary" href="/methodology/">Methodology</a>
+    </div>
+  </div>
+</BaseLayout>
+<style>
+.not-found { padding:92px 0 110px; max-width:680px; }
+.not-found h1 { margin:12px 0 14px; font-size:clamp(2.2rem,5vw,3.4rem); letter-spacing:-.05em; color:#102039; }
+.not-found p { color:#5a6b82; line-height:1.75; font-size:.96rem; }
+.nf-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:26px; }
+.nf-primary { padding:11px 16px; border-radius:7px; background:#0e7490; color:#fff; font-weight:750; font-size:.82rem; text-decoration:none; }
+.nf-primary:hover { background:#155e75; color:#fff; text-decoration:none; }
+.nf-secondary { padding:11px 15px; border-radius:7px; border:1px solid #cbd5e1; background:#fff; color:#1e3a5f; font-weight:700; font-size:.82rem; text-decoration:none; }
+.nf-secondary:hover { background:#f1f5f9; text-decoration:none; }
+</style>

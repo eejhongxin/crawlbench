@@ -93,10 +93,52 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
         const effective = successes ? 1000 * total / successes : 0;
         return { p, staticCost, jsCost, stealthCost, total, effective, multiplier: effective / p.cost_per_1k_pages_usd.advertised_base };
       }).sort((a, b) => a.total - b.total);
-      tableBody.innerHTML = rows.map((r, i) => {
+      tableBody.textContent = '';
+      rows.forEach((r, i) => {
         const cls = r.multiplier === 1 ? 'multiplier-flat' : r.multiplier <= 10 ? 'multiplier-mid' : 'multiplier-high';
-        return `<tr data-provider-row="${r.p.slug}" class="${i === 0 ? 'winner-row' : ''}"><td><span class="calc-rank">${String(i + 1).padStart(2, '0')}</span> <a href="/providers/${r.p.slug}/">${r.p.label}</a>${i === 0 ? '<span class="winner-pill">Lowest bill</span>' : ''}</td><td class="calc-monthly">${money(r.total)}</td><td>${money(r.staticCost)}</td><td>${money(r.jsCost)}</td><td>${money(r.stealthCost)}</td><td class="calc-effective">${money(r.effective)}</td><td><span class="pill ${cls} calc-multiplier">${r.multiplier.toFixed(2)}x</span></td></tr>`;
-      }).join('');
+        const tr = document.createElement('tr');
+        tr.dataset.providerRow = r.p.slug;
+        if (i === 0) tr.className = 'winner-row';
+
+        const tdName = document.createElement('td');
+        const rank = document.createElement('span');
+        rank.className = 'calc-rank';
+        rank.textContent = String(i + 1).padStart(2, '0');
+        const link = document.createElement('a');
+        link.href = ['', 'providers', r.p.slug, ''].join('/');
+        link.textContent = r.p.label;
+        tdName.append(rank, ' ', link);
+        if (i === 0) {
+          const pill = document.createElement('span');
+          pill.className = 'winner-pill';
+          pill.textContent = 'Lowest bill';
+          tdName.append(pill);
+        }
+
+        const makeCell = (text, className) => {
+          const td = document.createElement('td');
+          if (className) td.className = className;
+          td.textContent = text;
+          return td;
+        };
+
+        const tdMult = document.createElement('td');
+        const multSpan = document.createElement('span');
+        multSpan.className = `pill ${cls} calc-multiplier`;
+        multSpan.textContent = `${r.multiplier.toFixed(2)}x`;
+        tdMult.append(multSpan);
+
+        tr.append(
+          tdName,
+          makeCell(money(r.total), 'calc-monthly'),
+          makeCell(money(r.staticCost)),
+          makeCell(money(r.jsCost)),
+          makeCell(money(r.stealthCost)),
+          makeCell(money(r.effective), 'calc-effective'),
+          tdMult,
+        );
+        tableBody.append(tr);
+      });
     }
     pagesInput.addEventListener('input', update);
     pagesRange.addEventListener('input', () => { pagesInput.value = pagesRange.value; update(); });
