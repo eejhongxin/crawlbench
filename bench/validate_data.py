@@ -131,10 +131,11 @@ def _check_live(entry: dict[str, Any], provider: dict[str, Any], dataset_ids: se
     page_ids = [page.get("item_id") for page in pages if isinstance(page, dict)]
     assert len(page_ids) == len(pages) and len(set(page_ids)) == len(page_ids)
     assert set(page_ids) <= dataset_ids
+    slug = entry["slug"]
     for key in ("success_rate", "token_savings_pct", "cleanliness_score", "structure_fidelity"):
-        assert _finite(entry.get(key)) and 0 <= entry[key] <= 100
+        assert _finite(entry.get(key)) and 0 <= entry[key] <= 100, f"{slug}: invalid {key}={entry.get(key)}"
     for key in ("p50_ms", "p95_ms", "mean_ms", "avg_tokens", "median_tokens"):
-        assert _finite(entry.get(key)) and entry[key] > 0
+        assert _finite(entry.get(key)) and entry[key] > 0, f"{slug}: invalid {key}={entry.get(key)}"
     for key in ("table_fidelity", "code_fidelity"):
         assert entry.get(key) is None or (_finite(entry[key]) and 0 <= entry[key] <= 100)
     for page in pages:

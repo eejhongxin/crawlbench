@@ -2,9 +2,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from bench.models import PageScore
-from bench.runner import DATA, _aggregate, initialize_results
+from bench.runner import DATA, _aggregate, initialize_results, main as runner_main
 from bench.validate_data import validate
 
 
@@ -91,6 +92,53 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(live["avg_tokens"], 12)
         self.assertEqual(live["median_tokens"], 12)
         self.assertEqual(live["mean_ms"], 100)
+
+    def test_merge_preserves_previous_live_snapshot_on_total_outage(self):
+        providers = json.loads((DATA / "providers.json").read_text())["providers"]
+        dataset = json.loads((DATA / "dataset.json").read_text())["items"]
+        provider = next(row for row in providers if row["slug"] == "scrapfly")
+        item = dataset[0]
+        previous_live = _aggregate("scrapfly", provider, [
+            PageScore(
+                item_id=item["id"], category=item["category"], status_code=200, passed=True,
+                failure_reason=None, latency_ms=250.0, word_count=item["expected_min_words"],
+                md_tokens=500, raw_html_tokens=1000, token_savings_pct=50.0,
+                cleanliness_score=96.0, structure_fidelity=88.0, table_fidelity=None,
+                code_fidelity=90.0 if item["expected_has_code"] else None,
+                keyword_hit_ratio=1.0, missing_keywords=[], credits_used=1.0,
+            )
+        ], requests=1)
+        outage_entry = _aggregate("scrapfly", provider, [
+            self.make_score(item["id"], False, 150.0, 0, 0)
+        ], requests=1)
+
+        class FakeAdapter:
+            def is_configured(self):
+                return True
+
+        async def fake_run_provider(prov, items, args):
+            return outage_entry
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "results.json"
+            report = initialize_results(output)
+            report["providers"] = [
+                previous_live if entry["slug"] == "scrapfly" else entry
+                for entry in report["providers"]
+            ]
+            output.write_text(json.dumps(report), encoding="utf-8")
+            with patch("bench.runner.get_adapter", return_value=FakeAdapter()), \
+                    patch("bench.runner.run_provider", side_effect=fake_run_provider):
+                rc = runner_main([
+                    "--providers", "scrapfly", "--limit", "1", "--merge",
+                    "--no-save-history", "--output", str(output),
+                ])
+            self.assertEqual(rc, 0)
+            validate(results_path=output)
+            updated = json.loads(output.read_text(encoding="utf-8"))
+            sf = next(entry for entry in updated["providers"] if entry["slug"] == "scrapfly")
+            self.assertEqual(sf["success_rate"], 100.0)
+            self.assertEqual(sf["avg_tokens"], 500)
 
 
 if __name__ == "__main__":

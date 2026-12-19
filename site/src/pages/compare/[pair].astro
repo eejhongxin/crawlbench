@@ -38,8 +38,10 @@ const datasetSchema = buildDatasetSchema({
   site: Astro.site,
 });
 const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
+const compareTitle = `${a.name} vs ${b.name}: Pricing, Hidden Multipliers & Benchmark (2026) | CrawlBench`;
+const compareDescription = `2026 side-by-side comparison of ${a.name} (${money(providerCost(a, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)}/1k, up to ${maxOf(a)}x) vs ${b.name} (${money(providerCost(b, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)}/1k, up to ${maxOf(b)}x) across 4 real AI agent workloads.`;
 ---
-<BaseLayout title={`${a.name} vs ${b.name}: Cost & Benchmark Comparison | CrawlBench`} description={`Compare ${a.name} and ${b.name} workload-adjusted pricing, hidden multipliers, and available live benchmark results.`} jsonLd={[datasetSchema, faqSchema]}>
+<BaseLayout title={compareTitle} description={compareDescription} jsonLd={[datasetSchema, faqSchema]}>
   <div class="shell page-shell"><div class="breadcrumbs"><a href="/compare/">All comparisons</a><span>/</span>{a.name} vs {b.name}</div>
     <header class="page-header"><span class="eyebrow">Provider head-to-head · {benchmarkPages.toLocaleString('en-US')} page workload</span><h1>{a.name} <span>vs</span> {b.name}</h1><p class="answer-first">{answer}</p><small class="word-check">Benchmark verdict · Pricing verified {snapshot.pricingVerifiedAt}</small></header>
     <section class="section"><div class="section-heading"><div><span class="eyebrow">Audited pricing + live evidence</span><h2>Head-to-head comparison</h2></div></div><div class="panel table-scroll"><table><thead><tr><th>Measure</th><th>{a.name}</th><th>{b.name}</th></tr></thead><tbody>

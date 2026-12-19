@@ -197,6 +197,17 @@ async def run_provider(provider: dict[str, Any], items: list[DatasetItem], args:
     return _aggregate(provider["slug"], provider, scores, adapter.requests_made)
 
 
+def _is_total_outage(entry: dict[str, Any]) -> bool:
+    """Detect suspended keys, exhausted quotas, or full outages (0 passing pages / 0 tokens)."""
+    if entry.get("measurement_status") != "live_measured":
+        return False
+    return (
+        (entry.get("success_rate") or 0) <= 0
+        or (entry.get("avg_tokens") or 0) <= 0
+        or (entry.get("median_tokens") or 0) <= 0
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--providers", default="all-configured")
@@ -223,21 +234,38 @@ def main(argv: list[str] | None = None) -> int:
     existing = {entry["slug"]: entry for entry in previous.get("providers", [])} if previous else {}
     entries = []
     for provider in providers:
-        if provider["slug"] in selected:
-            adapter = get_adapter(provider["slug"])
-            if (
-                args.merge
-                and provider["slug"] in existing
-                and existing[provider["slug"]].get("measurement_status") == "live_measured"
-                and not adapter.is_configured()
-            ):
-                entries.append(existing[provider["slug"]])
+        slug = provider["slug"]
+        has_prev_live = slug in existing and existing[slug].get("measurement_status") == "live_measured"
+        if slug in selected:
+            adapter = get_adapter(slug)
+            if args.merge and has_prev_live and not adapter.is_configured():
+                entries.append(existing[slug])
             else:
-                entries.append(asyncio.run(run_provider(provider, items, args)))
-        elif provider["slug"] in existing and existing[provider["slug"]].get("measurement_status") == "live_measured":
-            entries.append(existing[provider["slug"]])
+                fresh = asyncio.run(run_provider(provider, items, args))
+                if _is_total_outage(fresh):
+                    if args.merge and has_prev_live:
+                        print(
+                            f"WARNING: {slug} returned 0 passing pages (key/quota/outage); preserving previous live_measured snapshot.",
+                            file=sys.stderr,
+                        )
+                        entries.append(existing[slug])
+                    else:
+                        print(
+                            f"WARNING: {slug} returned 0 passing pages (key/quota/outage); recording pending status.",
+                            file=sys.stderr,
+                        )
+                        entries.append(_pending_entry(provider, configured=True))
+                else:
+                    if fresh.get("measurement_status") == "live_measured":
+                        print(
+                            f"[runner] {slug}: {fresh['success_rate']}% pass, p50={fresh['p50_ms']}ms, "
+                            f"clean={fresh['cleanliness_score']}, struct={fresh['structure_fidelity']}",
+                        )
+                    entries.append(fresh)
+        elif has_prev_live:
+            entries.append(existing[slug])
         else:
-            entries.append(_pending_entry(provider, get_adapter(provider["slug"]).is_configured()))
+            entries.append(_pending_entry(provider, get_adapter(slug).is_configured()))
     output = {
         "schema_version": "1.0", "generated_at": datetime.now(timezone.utc).isoformat(),
         "pricing_verified_at": "2026-12-12", "dataset_items": len(items),
