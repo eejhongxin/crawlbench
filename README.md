@@ -12,13 +12,13 @@ The [archived run](data/history/2026-12-13.json) was updated on **December 13, 2
 
 | Provider | Evidence | Pass | P50 (ms) | Cleanliness | Structure fidelity | Median tokens | Mean tokens | Modeled USD / 1k successful pages |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Firecrawl | Live measured | 100% | 293.19 | 91.25 | 89.95 | 7,546 | 17,929.45 | $0.99 |
+| Firecrawl | Live measured | 100% | 293.19 | 91.25 | 89.95 | 7,545.5 | 18,428.15 | $0.99 |
 | Scrapfly | Live measured | 100% | 2,774.02 | 97.00 | 88.92 | 10,480 | 23,106.80 | $0.54 |
 | Crawl4AI | Live measured | 100% | 6,718.11 | 78.75 | 85.97 | 10,870.5 | 24,283.85 | $0.376 |
-| ScrapingBee | Live measured | 95% | 2,274.48 | 87.37 | 60.94 | 7,705 | 17,745.47 | $0.9504 |
-| Apify | Live measured | 95% | 4,572.35 | 92.63 | 75.02 | 6,772 | 12,115.74 | $1.231579 |
+| ScrapingBee | Live measured | 95% | 2,274.48 | 87.37 | 60.94 | 7,705 | 19,685.95 | $0.9504 |
+| Apify | Live measured | 95% | 4,572.35 | 92.63 | 75.02 | 6,772 | 12,255.37 | $1.231579 |
 | Jina Reader | Live measured | 95% | 2,043.68 | 93.42 | 51.87 | 5,594 | 64,854.95 | $3.24275 |
-| Tavily Extract | Live measured | 90% | 109.98 | 95.00 | 70.83 | 8,603 | 12,568.50 | $1.866667 |
+| Tavily Extract | Live measured | 90% | 109.98 | 95.00 | 70.83 | 8,603 | 10,369.33 | $1.866667 |
 | Bright Data | Pricing Audited · API Key Pending | — | — | — | — | — | — | $1.5 |
 
 **Why the mean matters.** Jina Reader passed 19 of 20 pages with a 2.04s P50. Its median output was 5,594 tokens and its mean rounded to 64,855. On [SQLite's SELECT reference](https://www.sqlite.org/lang_select.html), Jina returned **957,894 tokens** against a raw HTML baseline of **957,857**. That looks like a raw-HTML fallback. The counts establish 0.0% token savings, while the cause remains uncertain. Crawl4AI returned 16,030 tokens on the same page. Inspect `sqlite-select` in the archived run.
