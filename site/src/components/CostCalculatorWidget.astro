@@ -11,7 +11,9 @@ const providerConfigs = providers.map(p => ({
   slug: p.slug, label: p.name, billing_model: p.billing_model,
   reference_plan: p.reference_plan, charges_on_http_error: p.charges_on_http_error,
   multipliers: p.multipliers, cost_per_1k_pages_usd: p.cost_per_1k_pages_usd,
-  successRate: p.successRate,
+  successRate: p.successRate, measurementStatus: p.measurement_status,
+  ...(typeof p.medianTokens === 'number' && Number.isFinite(p.medianTokens) ? { medianTokens: p.medianTokens } : {}),
+  ...(typeof p.meanTokens === 'number' && Number.isFinite(p.meanTokens) ? { meanTokens: p.meanTokens } : {}),
 }));
 const rows = providers.map(provider => ({
   provider,
@@ -28,12 +30,15 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
     <label class="control"><span>JS rendering <b id="cb-js-label">{defaultMix.jsPct}%</b></span><input id="cb-js" type="range" min="0" max="100" value={defaultMix.jsPct} /><small>Percent of attempted pages requiring JavaScript</small></label>
     <label class="control"><span>Anti-bot / stealth <b id="cb-stealth-label">{defaultMix.stealthPct}%</b></span><input id="cb-stealth" type="range" min="0" max="100" value={defaultMix.stealthPct} /><small>Percent of attempted pages requiring stealth</small></label>
     <div class="control token-control"><label for="cb-tokens"><span>Average Jina output tokens / page</span></label><span class="input-line"><input id="cb-tokens" type="number" min="0" step="1" value={defaultTokens} /><small>tokens</small></span><button type="button" class="toggle-mean" id="cb-token-toggle" aria-pressed="false">Use live mean · {meanTokens.toLocaleString('en-US')} tokens</button></div>
+    <div class="control"><label for="cb-llm-price"><span>Downstream LLM input</span></label><span class="input-line"><input id="cb-llm-price" type="number" min="0" max="100" step="0.1" value="0" /><small>$/1M tokens</small></span><div class="option-pills" role="group" aria-label="Downstream LLM input price presets"><button type="button" class="option-pill" data-llm-price="0" aria-pressed="true">Off ($0)</button><button type="button" class="option-pill" data-llm-price="0.30" aria-pressed="false">Mini ($0.30)</button><button type="button" class="option-pill" data-llm-price="2.50" aria-pressed="false">Standard ($2.50)</button><button type="button" class="option-pill" data-llm-price="5.00" aria-pressed="false">Frontier ($5.00)</button></div></div>
+    <div class="control"><label for="cb-retry-factor"><span>Agent retry / escalation factor</span></label><span class="input-line"><input id="cb-retry-factor" type="number" min="1" max="2" step="0.1" value="1" /><small>×</small></span><small>Models extra scrape retries &amp; context re-reads</small><div class="option-pills" role="group" aria-label="Retry factor presets"><button type="button" class="option-pill" data-retry-factor="1" aria-pressed="true">1.0x</button><button type="button" class="option-pill" data-retry-factor="1.2" aria-pressed="false">1.2x</button><button type="button" class="option-pill" data-retry-factor="1.5" aria-pressed="false">1.5x</button><button type="button" class="option-pill" data-retry-factor="2" aria-pressed="false">2.0x</button></div></div>
   </div>
   <p class="mix-warning" id="cb-mix-warning" hidden>JavaScript and stealth shares add up to more than 100%. Reduce one share to update the model.</p>
-  <div class="table-scroll calc-table-wrap"><table aria-label="Static default cost calculator results"><thead><tr><th>Rank / provider</th><th>Monthly bill</th><th>Static portion</th><th>JS portion</th><th>Stealth portion</th><th>Effective $/1k successes</th><th>vs advertised base</th></tr></thead><tbody id="cb-calc-rows">
+  <p class="calc-status" id="cb-calc-status" aria-live="polite" hidden></p>
+  <div class="table-scroll calc-table-wrap"><table id="cb-calc-table" data-mode="extraction" aria-label="Static default cost calculator results"><thead id="cb-calc-head"><tr><th>Rank / provider</th><th>Monthly bill</th><th>Static portion</th><th>JS portion</th><th>Stealth portion</th><th>Effective $/1k successes</th><th>vs advertised base</th></tr></thead><tbody id="cb-calc-rows">
     {rows.map(({ provider, cost }, index) => <tr data-provider-row={provider.slug} class={index === 0 ? 'winner-row' : ''}><td><span class="calc-rank">{String(index + 1).padStart(2, '0')}</span> <a href={`/providers/${provider.slug}/`}>{provider.name}</a>{index === 0 && <span class="winner-pill">Lowest bill</span>}</td><td class="calc-monthly">{money(cost.monthly_cost_usd)}</td><td>{money(cost.breakdown.static_usd)}</td><td>{money(cost.breakdown.js_usd)}</td><td>{money(cost.breakdown.stealth_usd)}</td><td class="calc-effective">{money(cost.effective_cost_per_1k_usd, 3)}</td><td><span class={`pill ${multiplierClass(cost.effective_multiplier ?? 0)} calc-multiplier`}>{cost.effective_multiplier?.toFixed(2)}x</span></td></tr>)}
   </tbody></table></div>
-  <p class="calc-disclosure">Model estimates amortized workload costs and excludes plan minimums, included free credits, and volume discounts. For Jina, default input is the measured median ({defaultTokens.toLocaleString('en-US')} tokens/page). Toggle the {meanTokens.toLocaleString('en-US')}-token live mean to compare the cost of the observed average with the median. Live success rates affect cost only for providers with measured runs.</p>
+  <p class="calc-disclosure">Model estimates amortized workload costs and excludes plan minimums, included free credits, and volume discounts. Extraction cost uses audited plan rates and measured success where available. Downstream LLM reading cost uses each live-measured provider’s median Markdown tokens for the typical estimate and mean tokens for the higher-volume comparison. Retry factors scale extraction attempts and LLM reads. Providers without live token counts show an em dash for downstream reading cost.</p>
 </section>
 <script type="application/json" id="cb-calc-data" set:html={JSON.stringify({ providers: providerConfigs, presets, medianTokens: defaultTokens, meanTokens })}></script>
 <script is:inline>
@@ -47,10 +52,16 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
     const jsInput = document.getElementById('cb-js');
     const stealthInput = document.getElementById('cb-stealth');
     const tokenInput = document.getElementById('cb-tokens');
+    const llmPriceInput = document.getElementById('cb-llm-price');
+    const retryInput = document.getElementById('cb-retry-factor');
     const pagesSummary = document.getElementById('cb-pages-summary');
     const mixSummary = document.getElementById('cb-mix-summary');
+    const tableHead = document.getElementById('cb-calc-head');
+    const table = document.getElementById('cb-calc-table');
+    const statusNote = document.getElementById('cb-calc-status');
     let usingMeanTokens = false;
-    const money = value => Number.isFinite(value) ? '$' + value.toFixed(2) : '—';
+    const finite = value => typeof value === 'number' && Number.isFinite(value);
+    const money = (value, digits = 2) => finite(value) && value >= 0 ? '$' + value.toFixed(digits) : '—';
     const formatPages = value => value >= 1000000
       ? (value / 1000000).toLocaleString('en-US', { maximumFractionDigits: 3 }) + 'm'
       : (value / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k';
@@ -70,10 +81,14 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
       return [base * mult.static, base * mult.js_render, base * mult.stealth_antibot];
     }
     function update() {
-      const pages = Math.max(10000, Math.min(5000000, Math.round(Number(pagesInput.value) || 10000)));
-      pagesInput.value = String(pages); pagesRange.value = String(pages);
+      const typedPages = Number(pagesInput.value);
+      const pages = finite(typedPages) ? Math.max(10000, Math.min(5000000, Math.round(typedPages))) : 10000;
       const js = Number(jsInput.value) / 100;
       const stealth = Number(stealthInput.value) / 100;
+      const typedPrice = Number(llmPriceInput.value);
+      const llmPrice = finite(typedPrice) ? Math.max(0, Math.min(100, typedPrice)) : 0;
+      const typedRetry = Number(retryInput.value);
+      const retry = finite(typedRetry) ? Math.max(1, Math.min(2, typedRetry)) : 1;
       document.getElementById('cb-js-label').textContent = Math.round(js * 100) + '%';
       document.getElementById('cb-stealth-label').textContent = Math.round(stealth * 100) + '%';
       pagesSummary.textContent = formatPages(pages);
@@ -83,22 +98,78 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
       if (!warning.hidden) return;
       const tokens = Math.max(0, Number(tokenInput.value) || 0);
       const rows = providers.map(p => {
-        const [sRate, jRate, tRate] = rates(p, tokens);
-        const billable = pages * (p.charges_on_http_error ? 1 : p.successRate) / 1000;
+        const outputTokens = p.slug === 'jina' ? tokens : p.reference_plan.assumed_avg_tokens_per_page;
+        const [sRate, jRate, tRate] = rates(p, outputTokens);
+        const billable = pages * retry * (p.charges_on_http_error ? 1 : p.successRate) / 1000;
         const staticCost = billable * (1 - js - stealth) * sRate;
         const jsCost = billable * js * jRate;
         const stealthCost = billable * stealth * tRate;
         const total = staticCost + jsCost + stealthCost;
         const successes = pages * p.successRate;
-        const effective = successes ? 1000 * total / successes : 0;
-        return { p, staticCost, jsCost, stealthCost, total, effective, multiplier: effective / p.cost_per_1k_pages_usd.advertised_base };
-      }).sort((a, b) => a.total - b.total);
+        const effective = successes ? 1000 * total / successes : -1;
+        const typicalRead = llmPrice === 0 ? 0
+          : finite(p.medianTokens) ? p.medianTokens * retry * llmPrice / 1000 : -1;
+        const meanRead = llmPrice === 0 ? 0
+          : finite(p.meanTokens) ? p.meanTokens * retry * llmPrice / 1000 : -1;
+        return {
+          p, staticCost, jsCost, stealthCost, total, effective,
+          multiplier: effective >= 0 ? effective / p.cost_per_1k_pages_usd.advertised_base : -1,
+          typicalRead, meanRead,
+          typicalMonthly: typicalRead >= 0 ? total + successes / 1000 * typicalRead : -1,
+          typicalTotal: typicalRead >= 0 && effective >= 0 ? effective + typicalRead : -1,
+          meanTotal: meanRead >= 0 && effective >= 0 ? effective + meanRead : -1,
+        };
+      });
+      rows.sort((a, b) => {
+        if (llmPrice > 0) {
+          const aLive = a.p.measurementStatus === 'live_measured';
+          const bLive = b.p.measurementStatus === 'live_measured';
+          if (aLive !== bLive) return aLive ? -1 : 1;
+          const aKnown = a.typicalMonthly >= 0;
+          const bKnown = b.typicalMonthly >= 0;
+          if (aKnown !== bKnown) return aKnown ? -1 : 1;
+          if (aKnown && bKnown) return a.typicalMonthly - b.typicalMonthly;
+        }
+        return a.total - b.total;
+      });
+      table.dataset.mode = llmPrice > 0 ? 'llm' : 'extraction';
+      table.setAttribute('aria-label', llmPrice > 0
+        ? 'Extraction and downstream LLM reading cost estimates'
+        : 'Static default cost calculator results');
+      const headerLabels = llmPrice > 0
+        ? [
+          'Rank / provider', 'Total / mo (typical)', 'Extraction /1k',
+          'LLM read /1k (median)', 'LLM read /1k (mean)',
+          'Total /1k (typical)', 'Total /1k (mean)',
+        ]
+        : [
+          'Rank / provider', 'Monthly bill', 'Static portion', 'JS portion',
+          'Stealth portion', 'Effective $/1k successes', 'vs advertised base',
+        ];
+      const headerRow = document.createElement('tr');
+      headerLabels.forEach(label => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        headerRow.append(th);
+      });
+      tableHead.replaceChildren(headerRow);
+
+      const activeNotes = [];
+      if (llmPrice > 0) {
+        activeNotes.push(`Typical total uses live median Markdown tokens at $${llmPrice.toFixed(2)} per 1M input tokens. Mean-token reading shows the higher-volume comparison. Providers without live token counts, including Bright Data, show — for LLM and total costs.`);
+      }
+      if (retry > 1) activeNotes.push(`Extraction attempts and LLM reads use a ${retry.toFixed(1)}x retry / escalation factor.`);
+      statusNote.hidden = activeNotes.length === 0;
+      statusNote.textContent = activeNotes.join(' ');
       tableBody.textContent = '';
+      const firstKnown = rows.findIndex(row => llmPrice > 0
+        ? row.typicalMonthly >= 0
+        : row.total >= 0);
       rows.forEach((r, i) => {
         const cls = r.multiplier === 1 ? 'multiplier-flat' : r.multiplier <= 10 ? 'multiplier-mid' : 'multiplier-high';
         const tr = document.createElement('tr');
         tr.dataset.providerRow = r.p.slug;
-        if (i === 0) tr.className = 'winner-row';
+        if (i === firstKnown) tr.className = 'winner-row';
 
         const tdName = document.createElement('td');
         const rank = document.createElement('span');
@@ -108,10 +179,10 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
         link.href = ['', 'providers', r.p.slug, ''].join('/');
         link.textContent = r.p.label;
         tdName.append(rank, ' ', link);
-        if (i === 0) {
+        if (i === firstKnown) {
           const pill = document.createElement('span');
           pill.className = 'winner-pill';
-          pill.textContent = 'Lowest bill';
+          pill.textContent = llmPrice > 0 ? 'Lowest total' : 'Lowest bill';
           tdName.append(pill);
         }
 
@@ -122,27 +193,61 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
           return td;
         };
 
-        const tdMult = document.createElement('td');
-        const multSpan = document.createElement('span');
-        multSpan.className = `pill ${cls} calc-multiplier`;
-        multSpan.textContent = `${r.multiplier.toFixed(2)}x`;
-        tdMult.append(multSpan);
-
-        tr.append(
-          tdName,
-          makeCell(money(r.total), 'calc-monthly'),
-          makeCell(money(r.staticCost)),
-          makeCell(money(r.jsCost)),
-          makeCell(money(r.stealthCost)),
-          makeCell(money(r.effective), 'calc-effective'),
-          tdMult,
-        );
+        if (llmPrice > 0) {
+          const cells = [
+            [money(r.typicalMonthly), 'calc-monthly'],
+            [money(r.effective, 3), 'calc-effective'],
+            [money(r.typicalRead), ''],
+            [money(r.meanRead), ''],
+            [money(r.typicalTotal), 'calc-effective'],
+            [money(r.meanTotal), 'calc-effective'],
+          ];
+          tr.append(tdName, ...cells.map(([text, className]) => makeCell(text, className)));
+          if (r.typicalRead < 0 || r.meanRead < 0) {
+            const note = document.createElement('small');
+            note.className = 'awaiting-note';
+            note.textContent = 'Awaiting live tokens';
+            tdName.append(document.createElement('br'), note);
+          }
+        } else {
+          const tdMult = document.createElement('td');
+          const multSpan = document.createElement('span');
+          multSpan.className = `pill ${cls} calc-multiplier`;
+          multSpan.textContent = r.multiplier >= 0 ? `${r.multiplier.toFixed(2)}x` : '—';
+          tdMult.append(multSpan);
+          tr.append(
+            tdName,
+            makeCell(money(r.total), 'calc-monthly'),
+            makeCell(money(r.staticCost)),
+            makeCell(money(r.jsCost)),
+            makeCell(money(r.stealthCost)),
+            makeCell(money(r.effective, 3), 'calc-effective'),
+            tdMult,
+          );
+        }
         tableBody.append(tr);
       });
     }
+    function normalizeInputs() {
+      const typedPages = Number(pagesInput.value);
+      const pages = finite(typedPages) ? Math.max(10000, Math.min(5000000, Math.round(typedPages))) : 10000;
+      const typedPrice = Number(llmPriceInput.value);
+      const llmPrice = finite(typedPrice) ? Math.max(0, Math.min(100, typedPrice)) : 0;
+      const typedRetry = Number(retryInput.value);
+      const retry = finite(typedRetry) ? Math.max(1, Math.min(2, typedRetry)) : 1;
+      pagesInput.value = String(pages);
+      pagesRange.value = String(pages);
+      llmPriceInput.value = String(llmPrice);
+      retryInput.value = String(retry);
+      update();
+    }
     pagesInput.addEventListener('input', update);
     pagesRange.addEventListener('input', () => { pagesInput.value = pagesRange.value; update(); });
-    [jsInput, stealthInput, tokenInput].forEach(input => input.addEventListener('input', update));
+    [jsInput, stealthInput, tokenInput, llmPriceInput, retryInput].forEach(input => input.addEventListener('input', update));
+    [pagesInput, llmPriceInput, retryInput].forEach(input => {
+      input.addEventListener('change', normalizeInputs);
+      input.addEventListener('blur', normalizeInputs);
+    });
     document.querySelectorAll('[data-preset]').forEach(button => button.addEventListener('click', () => {
       const preset = presets.find(p => p.slug === button.dataset.preset);
       if (!preset) return;
@@ -154,10 +259,35 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
       usingMeanTokens = !usingMeanTokens; tokenInput.value = String(usingMeanTokens ? Math.round(liveMeanTokens) : medianTokens);
       event.currentTarget.setAttribute('aria-pressed', String(usingMeanTokens)); update();
     });
+    document.querySelectorAll('[data-llm-price]').forEach(button => button.addEventListener('click', () => {
+      llmPriceInput.value = button.dataset.llmPrice;
+      document.querySelectorAll('[data-llm-price]').forEach(pill => {
+        pill.setAttribute('aria-pressed', String(pill === button));
+      });
+      update();
+    }));
+    document.querySelectorAll('[data-retry-factor]').forEach(button => button.addEventListener('click', () => {
+      retryInput.value = button.dataset.retryFactor;
+      document.querySelectorAll('[data-retry-factor]').forEach(pill => {
+        pill.setAttribute('aria-pressed', String(pill === button));
+      });
+      update();
+    }));
+    llmPriceInput.addEventListener('input', () => {
+      document.querySelectorAll('[data-llm-price]').forEach(button => {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.llmPrice) === Number(llmPriceInput.value)));
+      });
+    });
+    retryInput.addEventListener('input', () => {
+      document.querySelectorAll('[data-retry-factor]').forEach(button => {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.retryFactor) === Number(retryInput.value)));
+      });
+    });
+    update();
   })();
 </script>
 <style>
-.calculator { padding:24px; }.calc-intro { display:flex; justify-content:space-between; align-items:center; gap:22px; }.calc-intro h2 { margin:7px 0; font-size:clamp(1.5rem,3vw,2.2rem); letter-spacing:-.04em; }.calc-intro p { max-width:750px; margin:0; color:#64748b; line-height:1.7; font-size:.85rem; }.default-stamp { min-width:190px; display:flex; flex-direction:column; border-left:3px solid #0e7490; padding:8px 0 8px 15px; color:#64748b; font-size:.74rem; }.default-stamp strong { color:#10233f; font-size:1.55rem; }.default-stamp small { margin-top:7px; }.preset-row { display:flex; flex-wrap:wrap; gap:8px; margin:23px 0 17px; }.preset-button,.toggle-mean { border:1px solid #cbd5e1; color:#334155; background:white; border-radius:7px; padding:8px 11px; font-weight:700; font-size:.73rem; cursor:pointer; }.preset-button[aria-pressed="true"] { color:#075985; border-color:#38bdf8; background:#f0f9ff; }.control-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px; padding:17px 0; border-top:1px solid #e8edf3; border-bottom:1px solid #e8edf3; }.control { display:grid; gap:9px; color:#334155; font-size:.76rem; font-weight:750; }.control>span:first-child { display:flex; justify-content:space-between; gap:5px; }.control b { color:#0e7490; }.control input[type=range] { width:100%; accent-color:#0e7490; }.control small { color:#748196; font-weight:450; font-size:.66rem; }.input-line { display:flex; align-items:center; gap:8px; }.input-line input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:6px; padding:7px; color:#132238; font-weight:750; }.token-control { align-content:start; }.toggle-mean { justify-self:start; padding:5px 7px; font-size:.64rem; }.calc-table-wrap { margin-top:17px; }.calc-table-wrap td { vertical-align:middle; }.calc-rank { color:#8a96a9; font:700 .69rem ui-monospace,monospace; }.calc-table-wrap td a { color:#15243a; font-weight:750; text-decoration:none; }.calc-monthly,.calc-effective { font-weight:800; color:#142944; }.winner-row { background:#ecfdf5; }:global(.winner-pill) { display:inline-flex; align-items:center; margin-left:8px; padding:3px 8px; border:1px solid #a7f3d0; border-radius:999px; color:#047857; background:#ecfdf5; font-size:.68rem; font-weight:700; line-height:1.25; white-space:nowrap; }.mix-warning { color:#be123c; font-size:.8rem; }.calc-disclosure { margin:14px 0 0; color:#68778a; font-size:.72rem; line-height:1.65; }
+.calculator { padding:24px; }.calc-intro { display:flex; justify-content:space-between; align-items:center; gap:22px; }.calc-intro h2 { margin:7px 0; font-size:clamp(1.5rem,3vw,2.2rem); letter-spacing:-.04em; }.calc-intro p { max-width:750px; margin:0; color:#64748b; line-height:1.7; font-size:.85rem; }.default-stamp { min-width:190px; display:flex; flex-direction:column; border-left:3px solid #0e7490; padding:8px 0 8px 15px; color:#64748b; font-size:.74rem; }.default-stamp strong { color:#10233f; font-size:1.55rem; }.default-stamp small { margin-top:7px; }.preset-row { display:flex; flex-wrap:wrap; gap:8px; margin:23px 0 17px; }.preset-button,.toggle-mean,.option-pill { border:1px solid #cbd5e1; color:#334155; background:white; border-radius:7px; padding:8px 11px; font-weight:700; font-size:.73rem; cursor:pointer; }.preset-button[aria-pressed="true"],.option-pill[aria-pressed="true"] { color:#075985; border-color:#38bdf8; background:#f0f9ff; }.control-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; padding:17px 0; border-top:1px solid #e8edf3; border-bottom:1px solid #e8edf3; }.control { display:grid; align-content:start; gap:9px; min-width:0; color:#334155; font-size:.76rem; font-weight:750; }.control>span:first-child { display:flex; justify-content:space-between; gap:5px; }.control b { color:#0e7490; }.control input[type=range] { width:100%; accent-color:#0e7490; }.control small { color:#748196; font-weight:450; font-size:.66rem; }.input-line { display:flex; align-items:center; gap:8px; }.input-line input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:6px; padding:7px; color:#132238; font-weight:750; }.token-control { align-content:start; }.toggle-mean { justify-self:start; padding:5px 7px; font-size:.64rem; }.option-pills { display:flex; flex-wrap:wrap; gap:5px; }.option-pill { padding:5px 7px; font-size:.63rem; white-space:nowrap; }.calc-table-wrap { margin-top:17px; overflow-x:auto; overscroll-behavior-inline:contain; }.calc-table-wrap table { width:100%; min-width:820px; table-layout:fixed; border-collapse:collapse; }.calc-table-wrap table[data-mode="llm"] { min-width:1000px; }.calc-table-wrap :global(th),.calc-table-wrap :global(td) { padding:9px 7px; overflow-wrap:anywhere; font-size:.68rem; line-height:1.35; }.calc-table-wrap :global(th:first-child),.calc-table-wrap :global(td:first-child) { width:22%; }.calc-table-wrap :global(th:not(:first-child)),.calc-table-wrap :global(td:not(:first-child)) { width:13%; }.calc-table-wrap :global(td) { vertical-align:middle; }.calc-table-wrap :global(.calc-rank) { color:#8a96a9; font:700 .69rem ui-monospace,monospace; }.calc-table-wrap :global(td a) { color:#15243a; font-weight:750; text-decoration:none; }.calc-table-wrap :global(.calc-monthly),.calc-table-wrap :global(.calc-effective) { font-weight:800; color:#142944; }.calc-table-wrap :global(.awaiting-note) { display:inline-block; margin-top:3px; color:#748196; font-size:.59rem; font-weight:500; }.calc-table-wrap :global(.winner-row) { background:#ecfdf5; }.calc-table-wrap :global(.winner-pill) { display:inline-flex; align-items:center; margin-left:8px; padding:3px 8px; border:1px solid #a7f3d0; border-radius:999px; color:#047857; background:#ecfdf5; font-size:.68rem; font-weight:700; line-height:1.25; white-space:nowrap; }.mix-warning { color:#be123c; font-size:.8rem; }.calc-status { margin:15px 0 -7px; padding:10px 12px; border:1px solid #dbeafe; border-radius:8px; color:#1e4d77; background:#f5faff; font-size:.72rem; line-height:1.55; }.calc-disclosure { margin:14px 0 0; color:#68778a; font-size:.72rem; line-height:1.65; }
 @media(max-width:900px) { .control-grid { grid-template-columns:1fr 1fr; } }
 @media(max-width:580px) { .calculator { padding:17px; }.calc-intro { display:block; }.default-stamp { margin-top:16px; }.control-grid { grid-template-columns:1fr; gap:12px; } }
 </style>

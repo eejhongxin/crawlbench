@@ -8,7 +8,7 @@ import threading
 import urllib.request
 from pathlib import Path
 
-from .models import DatasetItem, FetchResult, PageScore
+from .models import DatasetItem, FactCheck, FetchResult, PageScore
 
 _CACHE_PATH = Path(__file__).with_name(".cache") / "raw_html.json"
 _BOT_PATTERNS = re.compile(
@@ -100,6 +100,37 @@ def _code_fidelity(text: str) -> float:
     ) / len(blocks)
 
 
+def _score_facts(
+    markdown: str,
+    expected_facts: tuple[FactCheck, ...],
+) -> tuple[float | None, bool | None, list[str]]:
+    """Check explicit fact patterns without changing the existing page-pass gate."""
+    if not expected_facts:
+        return None, None, []
+    folded_markdown = markdown.casefold()
+    missing: list[str] = []
+    for fact in expected_facts:
+        matched = False
+        for pattern in fact.accepted_patterns:
+            if not pattern:
+                continue
+            if pattern.casefold() in folded_markdown:
+                matched = True
+                break
+            try:
+                if re.search(pattern, markdown, flags=re.IGNORECASE):
+                    matched = True
+                    break
+            except re.error:
+                # A string that is not valid regular-expression syntax can
+                # still be used as an exact, case-insensitive literal.
+                continue
+        if not matched:
+            missing.append(fact.id)
+    hit_ratio = round((len(expected_facts) - len(missing)) / len(expected_facts), 4)
+    return hit_ratio, not missing, missing
+
+
 def score_page(item: DatasetItem, result: FetchResult, raw_html_tokens: int | None) -> PageScore:
     markdown = result.markdown or ""
     words = result.word_count
@@ -144,6 +175,7 @@ def score_page(item: DatasetItem, result: FetchResult, raw_html_tokens: int | No
         components.append(table)
     if code is not None:
         components.append(code)
+    fact_hit_ratio, fact_passed, missing_facts = _score_facts(markdown, item.expected_facts)
     return PageScore(
         item_id=item.id,
         category=item.category,
@@ -162,4 +194,7 @@ def score_page(item: DatasetItem, result: FetchResult, raw_html_tokens: int | No
         keyword_hit_ratio=round(ratio, 4),
         missing_keywords=[word for word in item.expected_keywords if word.casefold() not in hits],
         credits_used=result.credits_used,
+        fact_hit_ratio=fact_hit_ratio,
+        fact_passed=fact_passed,
+        missing_facts=missing_facts,
     )

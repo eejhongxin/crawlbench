@@ -64,7 +64,7 @@ def initialize_results(output: Path) -> dict[str, Any]:
 
 
 def _score_dict(score: PageScore) -> dict[str, Any]:
-    return {
+    data = {
         "item_id": score.item_id, "category": score.category, "status_code": score.status_code,
         "passed": score.passed, "failure_reason": score.failure_reason, "latency_ms": round(score.latency_ms, 2),
         "word_count": score.word_count, "md_tokens": score.md_tokens, "raw_html_tokens": score.raw_html_tokens,
@@ -73,6 +73,13 @@ def _score_dict(score: PageScore) -> dict[str, Any]:
         "code_fidelity": score.code_fidelity, "keyword_hit_ratio": score.keyword_hit_ratio,
         "missing_keywords": score.missing_keywords, "credits_used": score.credits_used,
     }
+    if score.fact_passed is not None:
+        data.update({
+            "fact_hit_ratio": score.fact_hit_ratio,
+            "fact_passed": score.fact_passed,
+            "missing_facts": score.missing_facts,
+        })
+    return data
 
 
 def _aggregate(slug: str, provider: dict[str, Any], scores: list[PageScore], requests: int) -> dict[str, Any]:
@@ -93,11 +100,19 @@ def _aggregate(slug: str, provider: dict[str, Any], scores: list[PageScore], req
             if category_scores else None
         )
     measured_success_rate = round(sum(score.passed for score in scores) / max(1, len(scores)) * 100, 2)
-    pricing = calculate_provider_workload_cost(
+    pricing_full = calculate_provider_workload_cost(
         provider, 100_000, 30, 10,
         round(avg_tokens) if avg_tokens is not None else None,
         measured_success_rate / 100,
     )
+    pricing = {
+        key: pricing_full[key] for key in (
+            "monthly_pages", "js_pct", "stealth_pct", "success_rate_assumption",
+            "monthly_cost_usd", "effective_cost_per_1k_usd", "advertised_cost_per_1k_usd",
+            "effective_multiplier", "breakdown",
+        )
+    }
+    fact_results = [score.fact_passed for score in scores if score.fact_passed is not None]
     return {
         "slug": slug, "name": provider["name"], "measurement_status": "live_measured",
         "run_at": datetime.now(timezone.utc).isoformat(),
@@ -114,6 +129,9 @@ def _aggregate(slug: str, provider: dict[str, Any], scores: list[PageScore], req
         "table_fidelity": average("table_fidelity"),
         "code_fidelity": average("code_fidelity"),
         "category_success_rate": category_rates, "page_results": [_score_dict(score) for score in scores],
+        "fact_pass_rate": (
+            round(sum(fact_results) / len(fact_results), 4) if fact_results else None
+        ),
         "pricing_benchmark": pricing,
     }
 

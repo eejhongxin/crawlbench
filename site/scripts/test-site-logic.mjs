@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { calculateProviderWorkloadCost, presets, roundEven } from '../src/lib/cost-model.ts';
+import {
+  calculateCostPerCorrectAnswer,
+  calculateProviderWorkloadCost,
+  presets,
+  roundEven,
+} from '../src/lib/cost-model.ts';
 import { getAllComparisonPairs } from '../src/lib/bench-data.ts';
 import { getProviderCta } from '../src/lib/monetization.ts';
 
 const distRoot = fileURLToPath(new URL('../dist/', import.meta.url));
+const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 const catalog = JSON.parse(readFileSync(new URL('../../data/providers.json', import.meta.url), 'utf8'));
 const results = JSON.parse(readFileSync(new URL('../../data/results.json', import.meta.url), 'utf8'));
 const resultBySlug = new Map(results.providers.map(result => [result.slug, result]));
@@ -23,6 +30,27 @@ const flatRates = provider => [
   provider.cost_per_1k_pages_usd.js_render,
   provider.cost_per_1k_pages_usd.stealth_antibot,
 ];
+const pythonCost = (provider, args) => {
+  const payload = { provider, ...args };
+  const code = [
+    'import json, sys',
+    'from bench.cost_model import calculate_provider_workload_cost',
+    'p = json.loads(sys.argv[1])',
+    'c = calculate_provider_workload_cost(',
+    '    p["provider"], p["monthly_pages"], p["js_pct"], p["stealth_pct"],',
+    '    p.get("avg_tokens_per_page"), p.get("success_rate", 1),',
+    '    p.get("retry_multiplier", 1), p.get("llm_input_usd_per_1m", 0),',
+    '    p.get("median_tokens_per_page"), p.get("mean_tokens_per_page"),',
+    ')',
+    'print(json.dumps(c))',
+  ].join('\n');
+  const result = spawnSync('python3', ['-c', code, JSON.stringify(payload)], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr || 'Python cost model failed');
+  return JSON.parse(result.stdout);
+};
 
 test('direct provider links never carry a discount or sponsored attribution', () => {
   for (const provider of catalog.providers) {
@@ -134,6 +162,73 @@ test('catalog multiplier edge cases and HTTP-error billing match the Python mode
   closeTo(charged.effective_cost_per_1k_usd, allSuccesses.effective_cost_per_1k_usd / 0.75, 'effective CPM when failed requests are billed');
 });
 
+test('Python and TypeScript match for median, mean, retry, and correct-answer cost', () => {
+  const jina = providerBySlug.get('jina');
+  const args = {
+    monthly_pages: 100_000,
+    js_pct: 0.3,
+    stealth_pct: 0.1,
+    success_rate: 0.85,
+    retry_multiplier: 1.5,
+    llm_input_usd_per_1m: 2.5,
+    median_tokens_per_page: 5_594,
+    mean_tokens_per_page: 64_854.95,
+  };
+  const tsCost = calculateProviderWorkloadCost(
+    jina, args.monthly_pages, args.js_pct, args.stealth_pct, undefined,
+    args.success_rate, args.retry_multiplier, args.llm_input_usd_per_1m,
+    args.median_tokens_per_page, args.mean_tokens_per_page,
+  );
+  const pyCost = pythonCost(jina, args);
+  for (const key of [
+    'monthly_cost_usd', 'effective_cost_per_1k_usd', 'llm_typical_per_1k_usd',
+    'llm_worst_per_1k_usd', 'llm_typical_monthly_usd', 'llm_worst_monthly_usd',
+    'total_typical_monthly_usd', 'total_typical_per_1k_usd',
+    'total_worst_monthly_usd', 'total_worst_per_1k_usd',
+  ]) assert.equal(tsCost[key], pyCost[key], `Python / TypeScript ${key}`);
+  closeTo(tsCost.llm_typical_per_1k_usd, 20.9775, 'Jina retry-adjusted median read cost');
+  closeTo(tsCost.llm_worst_per_1k_usd, 243.206063, 'Jina retry-adjusted mean read cost');
+
+  const correctCost = calculateCostPerCorrectAnswer(12, 0.5, 3);
+  assert.equal(correctCost, 30);
+  assert.equal(calculateCostPerCorrectAnswer(12, 0), null);
+  assert.equal(calculateCostPerCorrectAnswer(12, undefined), null);
+  assert.equal(calculateCostPerCorrectAnswer(12, 0.5, null), null);
+  const pythonCorrectCode = [
+    'from bench.cost_model import calculate_cost_per_correct_answer',
+    'print(calculate_cost_per_correct_answer(12, 0.5, 3))',
+  ].join('\n');
+  const pythonCorrect = spawnSync('python3', ['-c', pythonCorrectCode], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+  });
+  assert.equal(pythonCorrect.status, 0, pythonCorrect.stderr);
+  assert.equal(Number(pythonCorrect.stdout.trim()), correctCost);
+});
+
+test('Bright Data without live tokens keeps downstream LLM and total costs unknown', () => {
+  const brightData = providerBySlug.get('brightdata');
+  const cost = calculateProviderWorkloadCost(
+    brightData, 10_000, 0, 0, undefined, 1, 1.5, 2.5,
+  );
+  assert.ok(cost.monthly_cost_usd > 0);
+  for (const key of [
+    'llm_typical_monthly_usd', 'llm_typical_per_1k_usd',
+    'llm_worst_monthly_usd', 'llm_worst_per_1k_usd',
+    'total_typical_monthly_usd', 'total_typical_per_1k_usd',
+    'total_worst_monthly_usd', 'total_worst_per_1k_usd',
+  ]) assert.equal(cost[key], null, `Bright Data ${key}`);
+  const pyCost = pythonCost(brightData, {
+    monthly_pages: 10_000,
+    js_pct: 0,
+    stealth_pct: 0,
+    retry_multiplier: 1.5,
+    llm_input_usd_per_1m: 2.5,
+  });
+  assert.equal(pyCost.llm_typical_per_1k_usd, null);
+  assert.equal(pyCost.total_typical_monthly_usd, null);
+});
+
 test('all 28 comparison pairs are unique, deterministic, and alphabetical', () => {
   const pairs = getAllComparisonPairs();
   assert.equal(pairs.length, 28);
@@ -243,6 +338,31 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
   }
 
   const home = readFileSync(`${distRoot}/index.html`, 'utf8');
+  assert.match(home, /id="cb-llm-price"/);
+  assert.match(home, /id="cb-retry-factor"/);
+  assert.doesNotMatch(home, /\b(?:NaN|undefined|null)\b/i);
+  assert.doesNotMatch(home, /\/providers\/\$\{/);
+  const homeCssAssets = [...home.matchAll(/<link\b[^>]*href="([^"]+\.css(?:\?[^"]*)?)"[^>]*>/g)]
+    .map(match => match[1].replace(/^\//, '').split('?')[0]);
+  assert.ok(homeCssAssets.length > 0, 'homepage links its built CSS assets');
+  const homeCss = homeCssAssets.map(asset => readFileSync(`${distRoot}${asset}`, 'utf8')).join('\n');
+  assert.match(homeCss, /\.calc-table-wrap(?:\[[^\]]+\])?\s+\.winner-pill\s*\{/, 'dynamic winner pill keeps its calculator style');
+  assert.match(homeCss, /\.calc-table-wrap(?:\[[^\]]+\])?\s+\.winner-row\s*\{/, 'dynamic winner row keeps its calculator style');
+  const calculatorData = JSON.parse(home.match(/<script type="application\/json" id="cb-calc-data">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
+  const brightDataConfig = calculatorData.providers.find(provider => provider.slug === 'brightdata');
+  assert.ok(brightDataConfig);
+  assert.equal(Object.hasOwn(brightDataConfig, 'medianTokens'), false);
+  assert.equal(Object.hasOwn(brightDataConfig, 'meanTokens'), false);
+  for (const result of results.providers.filter(provider => provider.measurement_status === 'live_measured')) {
+    const config = calculatorData.providers.find(provider => provider.slug === result.slug);
+    assert.ok(config, `missing calculator config for ${result.slug}`);
+    assert.equal(config.medianTokens, result.median_tokens, `${result.slug} median token input`);
+    assert.equal(config.meanTokens, result.avg_tokens, `${result.slug} mean token input`);
+  }
+  const defaultHeader = home.match(/<thead\b[^>]*id="cb-calc-head"[^>]*>[\s\S]*?<tr\b[^>]*>([\s\S]*?)<\/tr>/)?.[1] ?? '';
+  assert.equal([...defaultHeader.matchAll(/<th\b/g)].length, 7, 'default extraction table keeps seven columns');
+  assert.match(home, /data-llm-price="0" aria-pressed="true"/);
+  assert.match(home, /data-retry-factor="1" aria-pressed="true"/);
   assert.match(home, /Dataset/);
   assert.match(home, /FAQPage/);
   const homeAnswer = home.match(/<section\b[^>]*class="answer-box"[\s\S]*?<p\b[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '';

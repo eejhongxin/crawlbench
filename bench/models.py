@@ -10,6 +10,16 @@ CATEGORIES = ("static_docs", "complex_tables", "code_heavy", "js_spa", "longform
 
 
 @dataclass(slots=True)
+class FactCheck:
+    id: str
+    question: str
+    accepted_patterns: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        self.accepted_patterns = tuple(self.accepted_patterns)
+
+
+@dataclass(slots=True)
 class DatasetItem:
     id: str
     url: str
@@ -22,6 +32,13 @@ class DatasetItem:
     expected_keywords: list[str]
     difficulty: str
     notes: str
+    expected_facts: tuple[FactCheck, ...] = ()
+
+    def __post_init__(self) -> None:
+        self.expected_facts = tuple(
+            fact if isinstance(fact, FactCheck) else FactCheck(**fact)
+            for fact in self.expected_facts
+        )
 
 
 @dataclass(slots=True)
@@ -62,6 +79,9 @@ class PageScore:
     keyword_hit_ratio: float
     missing_keywords: list[str]
     credits_used: float | None
+    fact_hit_ratio: float | None = None
+    fact_passed: bool | None = None
+    missing_facts: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -84,6 +104,7 @@ class ProviderRunSummary:
     table_fidelity: float | None = None
     code_fidelity: float | None = None
     category_success_rate: dict[str, float | None] | None = None
+    fact_pass_rate: float | None = None
     page_results: list[PageScore] = field(default_factory=list)
 
 

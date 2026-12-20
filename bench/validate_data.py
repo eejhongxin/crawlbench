@@ -84,6 +84,19 @@ def _check_dataset(dataset: dict[str, Any]) -> None:
         assert required <= set(item)
         assert isinstance(item["expected_keywords"], list) and 3 <= len(item["expected_keywords"]) <= 5
         assert isinstance(item["expected_min_words"], int) and item["expected_min_words"] > 0
+        if "expected_facts" in item:
+            facts = item["expected_facts"]
+            assert isinstance(facts, list)
+            fact_ids = []
+            for fact in facts:
+                assert isinstance(fact, dict)
+                assert isinstance(fact.get("id"), str) and fact["id"].strip()
+                assert isinstance(fact.get("question"), str) and fact["question"].strip()
+                patterns = fact.get("accepted_patterns")
+                assert isinstance(patterns, list) and patterns
+                assert all(isinstance(pattern, str) and pattern for pattern in patterns)
+                fact_ids.append(fact["id"])
+            assert len(set(fact_ids)) == len(fact_ids)
 
 
 def _check_pricing(entry: dict[str, Any], provider: dict[str, Any]) -> None:
@@ -148,12 +161,23 @@ def _check_live(entry: dict[str, Any], provider: dict[str, Any], dataset_ids: se
         assert _finite(page.get("keyword_hit_ratio")) and 0 <= page["keyword_hit_ratio"] <= 1
         for key in ("table_fidelity", "code_fidelity"):
             assert page.get(key) is None or (_finite(page[key]) and 0 <= page[key] <= 100)
+        if "fact_hit_ratio" in page:
+            value = page["fact_hit_ratio"]
+            assert value is None or (_finite(value) and 0 <= value <= 1)
+        if "fact_passed" in page:
+            assert page["fact_passed"] is None or isinstance(page["fact_passed"], bool)
+        if "missing_facts" in page:
+            assert isinstance(page["missing_facts"], list)
+            assert all(isinstance(fact_id, str) for fact_id in page["missing_facts"])
     category_rates = entry.get("category_success_rate")
     assert isinstance(category_rates, dict) and set(category_rates) == EXPECTED_CATEGORIES
     for rate in category_rates.values():
         assert rate is None or (_finite(rate) and 0 <= rate <= 100)
     measured_rate = sum(page["passed"] for page in pages) * 100 / len(pages)
     assert math.isclose(entry["success_rate"], measured_rate, abs_tol=0.02)
+    if "fact_pass_rate" in entry:
+        value = entry["fact_pass_rate"]
+        assert value is None or (_finite(value) and 0 <= value <= 1)
     _check_pricing(entry, provider)
     assert math.isclose(
         entry["pricing_benchmark"]["success_rate_assumption"], entry["success_rate"] / 100, abs_tol=1e-6

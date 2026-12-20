@@ -133,11 +133,18 @@ export function getScenarios(): Scenario[] {
   }));
 }
 export function getPricingProviders() {
-  return providers.map(provider => ({
-    ...provider,
-    label: provider.name,
-    successRate: provider.result.measurement_status === 'live_measured' ? provider.result.success_rate / 100 : 1,
-  }));
+  return providers.map(provider => {
+    const live = provider.result.measurement_status === 'live_measured';
+    const medianTokens = provider.result.median_tokens;
+    const meanTokens = provider.result.avg_tokens;
+    return {
+      ...provider,
+      label: provider.name,
+      successRate: live ? provider.result.success_rate / 100 : 1,
+      ...(live && typeof medianTokens === 'number' && Number.isFinite(medianTokens) ? { medianTokens } : {}),
+      ...(live && typeof meanTokens === 'number' && Number.isFinite(meanTokens) ? { meanTokens } : {}),
+    };
+  });
 }
 
 export function displayDate(value: unknown, fallback = 'Pending') {

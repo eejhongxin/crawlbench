@@ -71,10 +71,21 @@ export function roundEven(value: number, digits = 0) {
 export function calculateProviderWorkloadCost(
   provider: Pricing, monthlyPages: number, jsPct: number, stealthPct: number,
   avgTokensPerPage?: number | null, successRate = 1,
+  retryMultiplier = 1, llmInputUsdPer1m = 0,
+  medianTokensPerPage?: number | null, meanTokensPerPage?: number | null,
 ) {
   if (!Number.isInteger(monthlyPages) || monthlyPages < 0) throw new RangeError('Invalid page count');
   if (avgTokensPerPage != null && (!Number.isFinite(avgTokensPerPage) || avgTokensPerPage < 0)) {
     throw new RangeError('Invalid token count');
+  }
+  if (!Number.isFinite(retryMultiplier) || retryMultiplier < 1) throw new RangeError('Invalid retry multiplier');
+  if (!Number.isFinite(llmInputUsdPer1m) || llmInputUsdPer1m < 0) {
+    throw new RangeError('Invalid downstream LLM input price');
+  }
+  for (const tokenCount of [medianTokensPerPage, meanTokensPerPage]) {
+    if (typeof tokenCount === 'number' && (!Number.isFinite(tokenCount) || tokenCount < 0)) {
+      throw new RangeError('Invalid downstream LLM token count');
+    }
   }
   if (!(successRate >= 0 && successRate <= 1)) throw new RangeError('Invalid success rate');
   const js = jsPct > 1 ? jsPct / 100 : jsPct;
@@ -83,20 +94,46 @@ export function calculateProviderWorkloadCost(
 
   const [staticRate, jsRate, stealthRate] = rates(provider, avgTokensPerPage);
   const base = provider.cost_per_1k_pages_usd.advertised_base;
-  const billable = monthlyPages * (provider.charges_on_http_error ? 1 : successRate) / 1000;
+  const billable = monthlyPages * retryMultiplier
+    * (provider.charges_on_http_error ? 1 : successRate) / 1000;
   const staticCost = billable * (1 - (js + stealth)) * staticRate;
   const jsCost = billable * js * jsRate;
   const stealthCost = billable * stealth * stealthRate;
   const total = staticCost + jsCost + stealthCost;
   const successes = monthlyPages * successRate;
   const effective = 1000 * total / successes;
+  const monthlyCost = roundEven(total, 6);
+  const effectivePer1k = successes ? roundEven(effective, 6) : null;
+  const llmCost = (tokens?: number | null) => {
+    if (llmInputUsdPer1m === 0) {
+      return {
+        monthly: 0,
+        per1k: 0,
+        totalMonthly: monthlyCost,
+        totalPer1k: effectivePer1k,
+      };
+    }
+    if (typeof tokens !== 'number' || !Number.isFinite(tokens) || tokens < 0) {
+      return { monthly: null, per1k: null, totalMonthly: null, totalPer1k: null };
+    }
+    const per1k = tokens * retryMultiplier * llmInputUsdPer1m / 1000;
+    const monthly = successes / 1000 * per1k;
+    return {
+      monthly: roundEven(monthly, 6),
+      per1k: roundEven(per1k, 6),
+      totalMonthly: roundEven(total + monthly, 6),
+      totalPer1k: successes ? roundEven(effective + per1k, 6) : null,
+    };
+  };
+  const typical = llmCost(medianTokensPerPage);
+  const worst = llmCost(meanTokensPerPage);
   return {
     monthly_pages: monthlyPages,
     js_pct: roundEven(js * 100, 6),
     stealth_pct: roundEven(stealth * 100, 6),
     success_rate_assumption: successRate,
-    monthly_cost_usd: roundEven(total, 6),
-    effective_cost_per_1k_usd: successes ? roundEven(effective, 6) : null,
+    monthly_cost_usd: monthlyCost,
+    effective_cost_per_1k_usd: effectivePer1k,
     advertised_cost_per_1k_usd: base,
     effective_multiplier: successes ? roundEven(effective / base, 6) : null,
     breakdown: {
@@ -104,11 +141,37 @@ export function calculateProviderWorkloadCost(
       js_usd: roundEven(jsCost, 6),
       stealth_usd: roundEven(stealthCost, 6),
     },
+    retry_multiplier: retryMultiplier,
+    llm_input_usd_per_1m: llmInputUsdPer1m,
+    llm_typical_monthly_usd: typical.monthly,
+    llm_typical_per_1k_usd: typical.per1k,
+    llm_worst_monthly_usd: worst.monthly,
+    llm_worst_per_1k_usd: worst.per1k,
+    total_typical_monthly_usd: typical.totalMonthly,
+    total_typical_per_1k_usd: typical.totalPer1k,
+    total_worst_monthly_usd: worst.totalMonthly,
+    total_worst_per_1k_usd: worst.totalPer1k,
   };
 }
 
 export type Cost = ReturnType<typeof calculateProviderWorkloadCost>;
 export type CalculatorProvider = Pricing & { slug: string; label: string; successRate: number };
+
+export function calculateCostPerCorrectAnswer(
+  extractionCostPer1kUsd: number,
+  factPassRate: number | null | undefined,
+  llmCostPer1kUsd: number | null = 0,
+): number | null {
+  if (factPassRate == null || factPassRate === 0 || llmCostPer1kUsd === null) return null;
+  if (!Number.isFinite(factPassRate) || factPassRate < 0 || factPassRate > 1) {
+    throw new RangeError('Invalid fact pass rate');
+  }
+  if (!Number.isFinite(extractionCostPer1kUsd) || extractionCostPer1kUsd < 0
+    || !Number.isFinite(llmCostPer1kUsd) || llmCostPer1kUsd < 0) {
+    throw new RangeError('Invalid cost');
+  }
+  return roundEven((extractionCostPer1kUsd + llmCostPer1kUsd) / factPassRate, 6);
+}
 
 export function rankBills(providers: CalculatorProvider[], pages: number, mix: Mix, tokens: number) {
   return providers.map(p => ({

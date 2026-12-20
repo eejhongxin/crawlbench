@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from bench.models import PageScore
-from bench.runner import DATA, _aggregate, initialize_results, main as runner_main
+from bench.runner import DATA, _aggregate, _score_dict, initialize_results, main as runner_main
 from bench.validate_data import validate
 
 
@@ -59,6 +59,8 @@ class RunnerTests(unittest.TestCase):
         })
         self.assertEqual(live["name"], provider["name"])
         self.assertEqual(live["median_tokens"], 100)
+        self.assertIsNone(live["fact_pass_rate"])
+        self.assertNotIn("fact_hit_ratio", live["page_results"][0])
         self.assertEqual(live["pricing_benchmark"]["success_rate_assumption"], 1)
         self.assertEqual(live["pricing_benchmark"]["monthly_cost_usd"], 0.5)
 
@@ -92,6 +94,30 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(live["avg_tokens"], 12)
         self.assertEqual(live["median_tokens"], 12)
         self.assertEqual(live["mean_ms"], 100)
+
+    def test_optional_fact_pass_rate_aggregates_only_scored_fact_pages(self):
+        passing = self.make_score("fact-pass", True, 100, 100, 50)
+        passing.fact_hit_ratio = 1
+        passing.fact_passed = True
+        failing = self.make_score("fact-fail", True, 150, 100, 50)
+        failing.fact_hit_ratio = 0.5
+        failing.fact_passed = False
+        failing.missing_facts = ["required-cell"]
+        legacy = self.make_score("legacy", True, 175, 100, 50)
+        pages = [_score_dict(score) for score in (passing, failing, legacy)]
+        self.assertEqual(pages[0]["fact_hit_ratio"], 1)
+        self.assertEqual(pages[1]["missing_facts"], ["required-cell"])
+        self.assertNotIn("fact_passed", pages[2])
+
+        provider = next(
+            row for row in json.loads((DATA / "providers.json").read_text())["providers"]
+            if row["slug"] == "jina"
+        )
+        live = _aggregate("jina", provider, [passing, failing, legacy], requests=3)
+        self.assertEqual(live["fact_pass_rate"], 0.5)
+
+        no_facts = _aggregate("jina", provider, [legacy], requests=1)
+        self.assertIsNone(no_facts["fact_pass_rate"])
 
     def test_merge_preserves_previous_live_snapshot_on_total_outage(self):
         providers = json.loads((DATA / "providers.json").read_text())["providers"]
