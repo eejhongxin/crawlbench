@@ -17,3 +17,11 @@
 
 /robots.txt
   Cache-Control: public, max-age=300
+
+/.well-known/ard.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=300
+
+/results.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=300

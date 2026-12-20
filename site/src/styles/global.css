@@ -9,10 +9,10 @@
   background: #f8fafc;
   color: #162238;
   --navy: #0b1324;
-  --muted: #607087;
+  --muted: #475569;
   --line: #dbe3ed;
   --emerald: #047857;
-  --amber: #a16207;
+  --amber: #92400e;
   --rose: #be123c;
 }
 * { box-sizing: border-box; }
@@ -42,7 +42,7 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #f8fbfd; }
 .pill { display: inline-flex; align-items: center; border-radius: 99px; padding: 4px 9px; font-size: .69rem; font-weight: 800; white-space: nowrap; }
 .multiplier-flat { color: #047857; background: #d1fae5; }
-.multiplier-mid { color: #a16207; background: #fef3c7; }
+.multiplier-mid { color: #92400e; background: #fef3c7; }
 .multiplier-high { color: #be123c; background: #ffe4e6; }
 .status-live { color: #166534; background: #dcfce7; }
 .status-pending { color: #854d0e; background: #fef3c7; }

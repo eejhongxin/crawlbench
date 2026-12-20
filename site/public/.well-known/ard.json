@@ -1,0 +1,23 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "CrawlBench",
+    "identifier": "did:web:crawlbench.dev",
+    "documentationUrl": "https://crawlbench.dev/llms.txt"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:crawlbench.dev:benchmark:web-to-markdown",
+      "displayName": "CrawlBench Web-to-Markdown API Benchmark & Cost Model",
+      "type": "application/vnd.crawlbench.benchmark+json",
+      "url": "https://crawlbench.dev/results.json",
+      "description": "A reproducible benchmark over a public 20-URL dataset, with live measurements only for providers actually executed and an audited hidden-cost multiplier catalog across eight web-to-Markdown providers: Firecrawl, Scrapfly, Crawl4AI, ScrapingBee, Apify, Jina Reader, Tavily Extract, and Bright Data. Providers awaiting API keys are labeled transparently.",
+      "representativeQueries": [
+        "Compare live web-to-Markdown benchmark results and audited costs for Firecrawl, Scrapfly, Crawl4AI, and other providers.",
+        "Which web extraction API has the lowest modeled cost for JavaScript-heavy pages?",
+        "Find a reproducible 20-URL benchmark comparing Markdown quality, success rate, latency, and hidden pricing multipliers.",
+        "How do web-to-Markdown provider pricing multipliers affect the cost of stealth and anti-bot workloads?"
+      ]
+    }
+  ]
+}

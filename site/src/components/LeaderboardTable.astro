@@ -22,7 +22,7 @@ function multClass(value: number) { return value === 1 ? 'multiplier-flat' : val
           <span class={`pill compact-pill ${isLive ? 'status-live' : 'status-pending'}`}>{isLive ? `Live · ${p.result.pages_tested} URLs` : 'Pricing only'}</span>
         </div>
         <div class="prov-actions">
-          <a class={cta.isAffiliate ? 'cta-pill cta-partner' : 'cta-pill cta-direct'} href={cta.href} rel={cta.rel}>{cta.isAffiliate ? 'Partner link ↗' : 'Website ↗'}</a>
+          <a class={cta.isAffiliate ? 'cta-pill cta-partner' : 'cta-pill cta-direct'} href={cta.href} rel={cta.rel} aria-label={`${p.name} ${cta.isAffiliate ? 'partner website' : 'official website'}`}>{cta.isAffiliate ? 'Partner link ↗' : 'Website ↗'}</a>
           <a class="details-link" href={`/providers/${p.slug}/`}>Details →</a>
           {cta.promoNote && <span class="promo-tag">{cta.promoNote}</span>}
         </div>
@@ -60,8 +60,8 @@ function multClass(value: number) { return value === 1 ? 'multiplier-flat' : val
 .details-link { font-size:.69rem; font-weight:650; color:#5b6d82; text-decoration:none; }
 .details-link:hover { color:#0e7490; text-decoration:underline; }
 .promo-tag { font-size:.67rem; font-weight:750; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 7px; border-radius:999px; }
-.table-foot { margin:0; padding:13px 16px; border-top:1px solid #e8edf3; color:#66758a; font-size:.75rem; line-height:1.6; }
-.rank { color:#8997aa; font:700 .7rem ui-monospace,monospace; }
+.table-foot { margin:0; padding:13px 16px; border-top:1px solid #e8edf3; color:#475569; font-size:.75rem; line-height:1.6; }
+.rank { color:#475569; font:700 .7rem ui-monospace,monospace; }
 .provider-name { color:#142238; font-weight:750; text-decoration:none; }
 .provider-name:hover { color:#0e7490; text-decoration:underline; }
 .price { color:#10233f; font-weight:800; }

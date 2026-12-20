@@ -5,6 +5,6 @@ export default defineConfig({
   site: process.env.SITE_URL || 'https://crawlbench.pages.dev',
   output: 'static',
   compressHTML: true,
-  build: { format: 'directory' },
+  build: { format: 'directory', inlineStylesheets: 'always' },
   vite: { plugins: [tailwindcss()] },
 });
