@@ -94,6 +94,7 @@ jobs:
 
       # Cloudflare Pages watches main. Publish only validated benchmark artifacts.
       - name: Sync changed benchmark files to main
+        id: sync
         run: |
           if [[ -z "$(git status --porcelain data/)" ]]; then
             echo "No data changes."
@@ -108,3 +109,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Refresh CrawlBench measurements for $(date -u +%F)"
           git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Notify IndexNow of the refreshed benchmark
+        if: steps.sync.outputs.changed == 'true'
+        continue-on-error: true
+        run: python scripts/ping_indexnow.py

@@ -1,6 +1,7 @@
 ---
 import { getBenchmarkSnapshot, getProviderBySlug, money, metric } from '../lib/bench-data.ts';
 import { getProviderCta } from '../lib/monetization.ts';
+import ProviderActions from './ProviderActions.astro';
 const { providers } = getBenchmarkSnapshot();
 const rows = [...providers].sort((a, b) => a.result.pricing_benchmark.effective_cost_per_1k_usd - b.result.pricing_benchmark.effective_cost_per_1k_usd);
 const jina = providers.find(provider => provider.slug === 'jina')!;
@@ -21,11 +22,9 @@ function multClass(value: number) { return value === 1 ? 'multiplier-flat' : val
           <a class="provider-name" href={`/providers/${p.slug}/`}>{p.name}</a>
           <span class={`pill compact-pill ${isLive ? 'status-live' : 'status-pending'}`}>{isLive ? `Live · ${p.result.pages_tested} URLs` : 'Pricing only'}</span>
         </div>
-        <div class="prov-actions">
-          <a class={cta.isAffiliate ? 'cta-pill cta-partner' : 'cta-pill cta-direct'} href={cta.href} rel={cta.rel} aria-label={`${p.name} ${cta.isAffiliate ? 'partner website' : 'official website'}`}>{cta.isAffiliate ? 'Partner link ↗' : 'Website ↗'}</a>
-          <a class="details-link" href={`/providers/${p.slug}/`}>Details →</a>
-          {cta.promoNote && <span class="promo-tag">{cta.promoNote}</span>}
-        </div>
+        <ProviderActions provider={p} cta={cta}>
+          <a class="details-link" href={`/providers/${p.slug}/`} aria-label={`View ${p.name} benchmark details`}>Details →</a>
+        </ProviderActions>
       </td>
       <td class="price">{money(p.result.pricing_benchmark.effective_cost_per_1k_usd, 3)}</td>
       <td>{money(p.cost_per_1k_pages_usd.advertised_base, 3)}</td>
@@ -50,16 +49,9 @@ function multClass(value: number) { return value === 1 ? 'multiplier-flat' : val
 .lb-table th, .lb-table td { white-space:nowrap; padding:12px 11px; }
 .lb-table .col-provider { white-space:normal; min-width:255px; }
 .prov-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-.prov-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:7px; }
 .compact-pill { font-size:.64rem; padding:2px 7px; }
-.cta-pill { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:.7rem; font-weight:750; text-decoration:none; line-height:1.3; }
-.cta-partner { background:#0e7490; color:#fff; box-shadow:0 2px 6px #0e74902e; }
-.cta-partner:hover { background:#155e75; color:#fff; text-decoration:none; }
-.cta-direct { background:#f1f5f9; color:#1e3a5f; border:1px solid #d5e0ec; }
-.cta-direct:hover { background:#e2edf7; color:#0f2744; text-decoration:none; }
 .details-link { font-size:.69rem; font-weight:650; color:#5b6d82; text-decoration:none; }
 .details-link:hover { color:#0e7490; text-decoration:underline; }
-.promo-tag { font-size:.67rem; font-weight:750; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 7px; border-radius:999px; }
 .table-foot { margin:0; padding:13px 16px; border-top:1px solid #e8edf3; color:#475569; font-size:.75rem; line-height:1.6; }
 .rank { color:#475569; font:700 .7rem ui-monospace,monospace; }
 .provider-name { color:#142238; font-weight:750; text-decoration:none; }

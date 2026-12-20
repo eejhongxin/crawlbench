@@ -73,6 +73,7 @@ export function getBenchmarkSnapshot() {
   return {
     providers,
     items: dataset,
+    datasetItems: resultData.dataset_items,
     generatedAt: resultData.generated_at,
     pricingVerifiedAt: resultData.pricing_verified_at ?? JSON.parse(readFileSync(providersFile, 'utf8')).pricing_verified_at,
     datasetVerification: resultData.dataset_verification,
@@ -109,7 +110,7 @@ export interface Scenario {
 const scenarioDefs = [
   { slug: 'cheapest-js-rendering', name: 'Cheapest JS Rendering', summary: 'Price a JS-heavy workload to expose browser-rendering premiums.', mix: presets[2], tradeoff: 'A low modeled price does not establish browser quality. Live page results remain the benchmark evidence.' },
   { slug: 'best-for-tables-and-code', name: 'Best for Tables and Code', summary: 'Compare observed structure fidelity while modeling a balanced documentation workload.', mix: presets[1], tradeoff: 'Live structure fidelity varies by provider and page. Inspect table and code results alongside the aggregate score.' },
-  { slug: 'anti-bot-stealth-cost', name: 'Anti-Bot Stealth Cost', summary: 'Model a workload where 60% of pages need stealth or anti-bot handling.', mix: presets[3], tradeoff: 'Published multipliers can dominate the bill. Actual access success is not inferred for providers awaiting a live key.' },
+  { slug: 'anti-bot-stealth-cost', name: 'Anti-Bot Stealth Cost', summary: 'Compare provider charges when most pages need stealth proxies or anti-bot handling.', mix: presets[3], tradeoff: 'Published multipliers can dominate the bill. Actual access success is not inferred for providers awaiting a live key.' },
   { slug: 'self-hosted-vs-managed', name: 'Self-Hosted vs Managed', summary: 'Compare the modeled self-hosted baseline with managed APIs on a balanced mix.', mix: presets[1], tradeoff: 'Self-hosted pricing includes the catalog VPS and proxy assumptions. Operations, capacity, and maintenance are architectural trade-offs.' },
 ] as const;
 
@@ -162,6 +163,20 @@ export function prettyCategory(category: string) {
   return category.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 export function slugLabel(provider: MergedProvider) { return provider.name; }
+const shortNames: Record<string, string> = {
+  firecrawl: 'Firecrawl',
+  apify: 'Apify',
+  scrapingbee: 'ScrapingBee',
+  brightdata: 'Bright Data',
+  jina: 'Jina Reader',
+  tavily: 'Tavily Extract',
+  scrapfly: 'Scrapfly',
+  crawl4ai: 'Crawl4AI',
+};
+export function shortName(provider: Pick<MergedProvider, 'slug' | 'name'>) {
+  return shortNames[provider.slug] ?? provider.name;
+}
+
 export function providerCost(provider: MergedProvider, mix: Mix, pages = getDefaultWorkload().monthlyPages) {
   return calculateProviderWorkloadCost(provider, pages, mix.jsPct / 100, mix.stealthPct / 100,
     provider.slug === 'jina' ? provider.result.avg_tokens : undefined,

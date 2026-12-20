@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getProviderBySlug, getProviderSamples, money, metric, prettyCategory } from '../../lib/bench-data.ts';
+import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getProviderBySlug, getProviderSamples, money, metric, prettyCategory, shortName } from '../../lib/bench-data.ts';
 import { getProviderCta } from '../../lib/monetization.ts';
 export function getStaticPaths() { return getBenchmarkSnapshot().providers.map(provider => ({ params: { slug: provider.slug } })); }
 const provider = getProviderBySlug(Astro.params.slug ?? '')!;
@@ -27,8 +27,16 @@ const datasetSchema = buildDatasetSchema({
   site: Astro.site,
 });
 const maxMultiplier = Math.max(...Object.values(provider.multipliers).filter(value => typeof value === 'number'));
-const pageTitle = `${provider.name} Pricing, Hidden Multipliers (${maxMultiplier}x) & Live Benchmark (2026) | CrawlBench`;
-const pageDescription = `${provider.name} audited 2026 pricing: ${money(provider.cost_per_1k_pages_usd.advertised_base, 3)}/1k base up to ${maxMultiplier}x (${money(provider.cost_per_1k_pages_usd.stealth_antibot, 3)}/1k stealth), ${money(pricingBenchmark.effective_cost_per_1k_usd, 3)}/1k blended. ${live ? `Live 20-URL pass rate ${metric(result.success_rate, '%')}, ${Math.round(result.p50_ms)} ms P50.` : 'Compare workload bills and head-to-head alternatives.'}`;
+const pageTitle = `${shortName(provider)} Pricing (${maxMultiplier}x) & Benchmark | CrawlBench`;
+const rate = money(pricingBenchmark.effective_cost_per_1k_usd, 3);
+const pricing = provider.slug === 'firecrawl'
+  ? `${shortName(provider)} costs a flat ${rate}/1k for JS and stealth. Structured JSON costs ${maxMultiplier}x.`
+  : provider.slug === 'jina'
+    ? `${shortName(provider)} averages ${rate}/1k at measured token volumes. OCR/VLM can use ${maxMultiplier}x the tokens.`
+    : `${shortName(provider)} has a ${money(provider.cost_per_1k_pages_usd.advertised_base, 3)}/1k base rate. The blended estimate is ${rate} per 1,000 pages.`;
+const pageDescription = `${pricing} ${live
+  ? `On ${result.pages_tested} URLs, ${result.success_rate}% passed with ${metric(result.p50_ms, ' ms')} P50 latency.`
+  : 'Compare audited JS and stealth costs while live results are pending.'}`;
 ---
 <BaseLayout title={pageTitle} description={pageDescription} jsonLd={[datasetSchema, faqSchema]}>
   <div class="shell page-shell"><div class="breadcrumbs"><a href="/">Leaderboard</a><span>/</span>{provider.name}</div>

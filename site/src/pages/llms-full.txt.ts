@@ -5,7 +5,7 @@ import { balanced } from '../lib/cost-model.ts';
 export const prerender = true;
 export const GET: APIRoute = ({ site }) => {
   const data = getBenchmarkSnapshot();
-  const origin = site?.toString().replace(/\/$/, '') ?? 'https://crawlbench.pages.dev';
+  const origin = site?.toString().replace(/\/$/, '') ?? 'https://crawlbench.dev';
   const providerLines = data.providers.map(p => {
     const live = p.result.measurement_status === 'live_measured';
     const maxMultiplier = Math.max(...Object.values(p.multipliers).filter(value => typeof value === 'number'));

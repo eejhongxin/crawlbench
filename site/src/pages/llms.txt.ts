@@ -1,25 +1,70 @@
 import type { APIRoute } from 'astro';
-import { getBenchmarkSnapshot, money } from '../lib/bench-data.ts';
+import { getBenchmarkSnapshot, metric, money, shortName } from '../lib/bench-data.ts';
 
 export const prerender = true;
 export const GET: APIRoute = ({ site }) => {
   const data = getBenchmarkSnapshot();
-  const origin = site?.toString().replace(/\/$/, '') ?? 'https://crawlbench.pages.dev';
+  const origin = site?.origin ?? 'https://crawlbench.dev';
   const live = data.providers.filter(p => p.result.measurement_status === 'live_measured');
-  const pending = data.providers.filter(p => p.result.measurement_status !== 'live_measured');
-  const bySlug = (slug: string) => data.providers.find(provider => provider.slug === slug)!;
-  const maxMultiplier = (slug: string) => Math.max(...Object.values(bySlug(slug).multipliers).filter(value => typeof value === 'number'));
-  const flatRequestMultiplier = (slug: string) => {
-    const provider = bySlug(slug);
-    const base = provider.cost_per_1k_pages_usd.advertised_base;
-    return Math.max(provider.cost_per_1k_pages_usd.static, provider.cost_per_1k_pages_usd.js_render, provider.cost_per_1k_pages_usd.stealth_antibot) / base;
-  };
-  const jina = bySlug('jina');
-  const crawl4ai = bySlug('crawl4ai');
+  const fastest = Math.min(...live.map(p => p.result.p50_ms).filter(Number.isFinite));
+  const stealth = (slug: string) => data.providers.find(p => p.slug === slug)!.multipliers.stealth_antibot;
   const providerLinks = data.providers.map(p => {
-    const status = p.result.measurement_status === 'live_measured' ? 'live measured' : 'pricing audited; live run pending';
-    return `- [${p.name}](${origin}/providers/${p.slug}/): ${status}; blended ${money(p.result.pricing_benchmark.effective_cost_per_1k_usd, 3)}/1k and advertised ${money(p.cost_per_1k_pages_usd.advertised_base, 3)}/1k.`;
+    const status = p.result.measurement_status === 'live_measured' ? 'live measured' : 'pricing audited, live run pending';
+    return `- [${p.name}](${origin}/providers/${p.slug}/) — ${status}. Blended ${money(p.result.pricing_benchmark.effective_cost_per_1k_usd, 3)}/1k and advertised ${money(p.cost_per_1k_pages_usd.advertised_base, 3)}/1k.`;
   });
-  const text = `# CrawlBench\n\n> CrawlBench publishes a reproducible 20-URL web-to-Markdown benchmark, live measurements for providers actually run, and an audited hidden-cost model for eight providers.\n\nSnapshot: ${data.generatedAt ?? 'Pending'}; pricing verified: ${data.pricingVerifiedAt}. Live status: ${live.length} providers measured and ${pending.length} awaiting live runs.\n\n## Pages\n\n- [Leaderboard](${origin}/): Browse measured results and audited pricing for eight web-to-Markdown providers.\n- [Cost calculator](${origin}/#calculator): Model extraction, retry, and downstream LLM reading costs from published plan rates.\n- [Provider comparisons](${origin}/compare/): Review the static pairwise comparisons.\n- [Workload scenarios](${origin}/scenarios/): Compare modeled costs across documented workload mixes.\n- [Methodology and dataset](${origin}/methodology/): Read the scoring method and inspect the 20-URL benchmark dataset.\n\n## Providers\n\n${providerLinks.join('\n')}\n\n## Machine-Readable Data\n\n- [Full benchmark digest](${origin}/llms-full.txt): Read the extended Markdown snapshot and selected comparisons.\n- [Benchmark results and provider catalog](${origin}/results.json): Fetch the source-derived structured benchmark results and audited provider pricing catalog.\n- [Agentic Resource Discovery manifest](${origin}/.well-known/ard.json): Discover the CrawlBench benchmark artifact and representative queries.\n- [XML sitemap](${origin}/sitemap.xml): Find the published HTML routes.\n\n## Findings\n\n- ${crawl4ai.name}: ${crawl4ai.result.success_rate}% pass rate and ${crawl4ai.result.structure_fidelity} structure fidelity.\n- ${jina.name}: ${jina.result.p50_ms} ms P50 latency and ${jina.result.cleanliness_score} cleanliness. Output tokens per page averaged ${jina.result.avg_tokens} with a median of ${jina.result.median_tokens}.\n- Maximum listed stealth multipliers include ScrapingBee ${maxMultiplier('scrapingbee')}x, Scrapfly ${maxMultiplier('scrapfly')}x, and Apify ${maxMultiplier('apify')}x. Firecrawl and Bright Data have flat ${flatRequestMultiplier('firecrawl')}x request rates in this model.\n\nLive metrics are shown only for executed providers. Pricing estimates are not live performance results. Affiliate compensation does not affect scoring.\n`;
+  const findings = live.map(p => {
+    const r = p.result;
+    const rate = `${money(r.pricing_benchmark.effective_cost_per_1k_usd, 3)}/1k`;
+    const facts = [`${r.success_rate}% pass`];
+    if (p.slug === 'jina') {
+      facts.push(`${r.median_tokens.toLocaleString('en-US')} median tokens vs ${r.avg_tokens.toLocaleString('en-US')} mean`);
+      const sqlite = r.page_results.find((row: { item_id: string; passed: boolean }) =>
+        row.item_id === 'sqlite-select' && row.passed);
+      if (sqlite) facts.push(`including a ${sqlite.md_tokens.toLocaleString('en-US')}-token SQLite SELECT page`);
+    } else {
+      facts.push(`${metric(r.p50_ms, ' ms')} P50 latency${r.p50_ms === fastest ? ' (fastest measured)' : ''}`);
+      if (p.slug === 'tavily' && Number.isFinite(r.table_fidelity)) facts.push(`${r.table_fidelity}% table fidelity`);
+      if (p.slug === 'scrapfly') facts.push(`${metric(r.cleanliness_score)} cleanliness`);
+      facts.push(`${metric(r.structure_fidelity)} structure fidelity`);
+      if (p.slug === 'firecrawl') facts.push(`flat ${money(p.cost_per_1k_pages_usd.static, 3)}/1k for standard extraction`);
+      else if (p.slug === 'crawl4ai') facts.push(`${rate} self-hosted baseline`);
+      else facts.push(`${rate} blended`);
+      if (p.slug === 'scrapfly') facts.push(`up to ${p.multipliers.stealth_antibot}x for stealth`);
+    }
+    return `- ${shortName(p)} — ${facts.join(', ')}.`;
+  });
+  const text = `# CrawlBench
+
+> CrawlBench publishes a reproducible ${data.datasetItems}-URL Web-to-Markdown benchmark and an audited hidden-cost model for ${data.providers.length} providers.
+
+Snapshot generated ${data.generatedAt ?? 'Pending'}. Pricing verified ${data.pricingVerifiedAt}. ${live.length} providers measured live and ${data.providers.length - live.length} awaiting live runs.
+
+## Findings
+
+${findings.join('\n')}
+- Maximum listed stealth multipliers reach ScrapingBee ${stealth('scrapingbee')}x, Scrapfly ${stealth('scrapfly')}x and Apify ${stealth('apify')}x. Static, JS and stealth rates stay flat for Firecrawl (${stealth('firecrawl')}x) and Bright Data (${stealth('brightdata')}x).
+- The [interactive calculator](${origin}/#calculator) models downstream LLM input costs ($/1M tokens) using median vs mean Markdown token counts. Adjust the retry factor to include repeated extraction attempts and LLM reads.
+
+Live metrics cover executed providers only. Costs are estimates from published rates. Affiliate compensation does not affect scoring.
+
+## Pages
+
+- [Leaderboard](${origin}/) — Compare measured results and audited pricing.
+- [Cost calculator](${origin}/#calculator) — Model monthly costs for your page mix.
+- [Provider comparisons](${origin}/compare/) — Review head-to-head comparisons.
+- [Workload scenarios](${origin}/scenarios/) — Compare modeled costs across workload mixes.
+- [Methodology and dataset](${origin}/methodology/) — Read the scoring method and inspect the public URLs.
+
+## Providers
+
+${providerLinks.join('\n')}
+
+## Machine-Readable Data
+
+- [Full benchmark digest](${origin}/llms-full.txt) — Read the extended Markdown snapshot and selected comparisons.
+- [Benchmark results and provider catalog](${origin}/results.json) — Fetch the recorded results and audited pricing catalog.
+- [Agentic Resource Discovery manifest](${origin}/.well-known/ard.json) — Discover the benchmark artifact and representative queries.
+- [XML sitemap](${origin}/sitemap.xml) — Find the published HTML routes.
+`;
   return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 };

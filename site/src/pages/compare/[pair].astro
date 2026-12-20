@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, money, metric, providerCost } from '../../lib/bench-data.ts';
+import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, money, metric, providerCost, shortName } from '../../lib/bench-data.ts';
 import { getProviderCta } from '../../lib/monetization.ts';
 import { balanced, presets } from '../../lib/cost-model.ts';
 export function getStaticPaths() {
@@ -38,8 +38,8 @@ const datasetSchema = buildDatasetSchema({
   site: Astro.site,
 });
 const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq };
-const compareTitle = `${a.name} vs ${b.name}: Pricing, Hidden Multipliers & Benchmark (2026) | CrawlBench`;
-const compareDescription = `2026 side-by-side comparison of ${a.name} (${money(providerCost(a, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)}/1k, up to ${maxOf(a)}x) vs ${b.name} (${money(providerCost(b, balanced, benchmarkPages).effective_cost_per_1k_usd, 3)}/1k, up to ${maxOf(b)}x) across 4 real AI agent workloads.`;
+const compareTitle = `${shortName(a)} vs ${shortName(b)}: ${snapshot.pricingVerifiedAt.slice(0, 4)} Pricing | CrawlBench`;
+const compareDescription = `Compare ${shortName(a)} at ${money(a.result.pricing_benchmark.effective_cost_per_1k_usd, 3)}/1k with ${shortName(b)} at ${money(b.result.pricing_benchmark.effective_cost_per_1k_usd, 3)}/1k on a balanced workload. See how JS rendering and stealth change the bill.`;
 ---
 <BaseLayout title={compareTitle} description={compareDescription} jsonLd={[datasetSchema, faqSchema]}>
   <div class="shell page-shell"><div class="breadcrumbs"><a href="/compare/">All comparisons</a><span>/</span>{a.name} vs {b.name}</div>

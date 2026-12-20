@@ -2,6 +2,20 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/favicon.svg
+  Cache-Control: public, max-age=86400
+
+/favicon.ico
+  Cache-Control: public, max-age=86400
+
+/og-card.png
+  Cache-Control: public, max-age=86400
+
+/c7b4e91a8f3d4206b5e1a9d04c8f2371.txt
+  Cache-Control: public, max-age=300
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable

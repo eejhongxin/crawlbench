@@ -3,7 +3,7 @@ import { getAllComparisonPairs, getBenchmarkSnapshot, getScenarios, displayDate 
 export const prerender = true;
 function xml(value: string) { return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;'); }
 export const GET: APIRoute = ({ site }) => {
-  const base = site ?? 'https://crawlbench.pages.dev';
+  const base = site ?? 'https://crawlbench.dev';
   const data = getBenchmarkSnapshot();
   const lastmod = displayDate(data.generatedAt, data.pricingVerifiedAt);
   const routes = [

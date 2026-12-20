@@ -35,7 +35,7 @@ const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEn
 const pairs = getAllComparisonPairs();
 const featured = ['crawl4ai-vs-jina', 'apify-vs-firecrawl', 'brightdata-vs-scrapingbee', 'crawl4ai-vs-scrapfly'].map(slug => pairs.find(pair => pair.pairSlug === slug)).filter(Boolean);
 ---
-<BaseLayout title="CrawlBench — Web-to-Markdown API Benchmark & Hidden Cost Calculator" description="Independent live benchmark results, audited pricing, hidden JS and stealth multipliers, provider comparisons, and a static cost calculator." jsonLd={[datasetSchema, faqSchema]}>
+<BaseLayout title="Web-to-Markdown API Benchmark & Cost Calculator | CrawlBench" description="Compare web extraction APIs by pass rate, latency and Markdown quality. Estimate monthly costs for JavaScript, stealth proxies, retries and LLM input." jsonLd={[datasetSchema, faqSchema]}>
   <div class="shell">
     <section class="hero">
       <div class="hero-copy"><div class="hero-kicker"><span class="live-dot"></span> OPEN BENCHMARK · PRICING AUDITED {snapshot.pricingVerifiedAt}</div><h1>Know the real cost<br />of <span>web extraction.</span></h1><p>Compare measured Markdown quality, page success, and response time with the workload multipliers hidden behind headline API pricing.</p><div class="hero-actions"><a class="button-primary" href="#leaderboard">Explore the leaderboard <span>↓</span></a><a class="button-quiet" href="/methodology/">Review our methods ↗</a></div><div class="hero-note">Live measurements stay separate from audited pricing estimates.</div></div>
