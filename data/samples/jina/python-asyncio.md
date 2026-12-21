@@ -2,8 +2,6 @@ Title: Coroutines and tasks
 
 URL Source: https://docs.python.org/3/library/asyncio-task.html
 
-Published Time: Sat, 12 Dec 2026 10:03:29 GMT
-
 Markdown Content:
 This section outlines high-level asyncio APIs to work with coroutines and Tasks.
 
@@ -33,6 +31,6 @@ This section outlines high-level asyncio APIs to work with coroutines and Tasks.
 
 *   [Scheduling from other threads](https://docs.python.org/3/library/asyncio-task.html#scheduling-from-other-threads)
 
-*   [Introspection](https
+*   [Introspection](https://docs.python.org/3/library/asyncio-task.html#
 
 [truncated]

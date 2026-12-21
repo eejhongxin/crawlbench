@@ -3,23 +3,13 @@ Title: Quotes to Scrape
 URL Source: https://quotes.toscrape.com/js/
 
 Markdown Content:
-“The world as we have created it is a process of our thinking. It cannot be changed without changing our thinking.”by
+# [Quotes to Scrape](https://quotes.toscrape.com/)
 
-“It is our choices, Harry, that show what we truly are, far more than our abilities.”by J.K. Rowling
+[Login](https://quotes.toscrape.com/login)
 
-“There are only two ways to live your life. One is as though nothing is a miracle. The other is as though everything is a miracle.”by Albert Einstein
+*   [Next →](https://quotes.toscrape.com/js/page/2/)
 
-“The person, be it gentleman or lady, who has not pleasure in a good novel, must be intolerably stupid.”by Jane Austen
+Quotes by: [GoodReads.com](https://www.goodreads.com/quotes)
 
-“Imperfection is beauty, madness is genius and it's better to be absolutely ridiculous than absolutely boring.”by Marilyn Monroe
-
-“Try not to become a man of success. Rather become a man of value.”by Albert Einstein
-
-“It is better to be hated for what you are than to be loved for what you are not.”by André Gide
-
-“I have not failed. I've just found 10,000 ways that won't work.”by Thomas A. Edison
-
-“A woman is like a tea bag; you never know how strong it is until it's in hot water.”by Eleanor Roosevelt
-
-“A day without sunshine is like, you know, night.”by Steve Martin
+Made with ❤ by [Zyte](https://www.zyte.com/)
 

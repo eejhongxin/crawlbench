@@ -14,8 +14,6 @@ preferred way of writing asyncio applications. For example, the following
 snippet of code prints “hello”, waits 1 second,
 and then prints “world”:
 
-Copy
-
 ```
 >>> import asyncio
 
@@ -31,8 +29,6 @@ world
 
 Note that simply calling a coroutine will not schedule it to
 be executed:
-
-Copy
 
 ```
 >>> main()
@@ -50,7 +46,7 @@ after waiting for _another_ 2 seconds:
 
 
 
-Copy
+
 
 ```
 import asyncio
@@ -62,5 +58,7 @@ async def say_after(delay, what):
 
 async def main():
       print(f"started at {time.strftime('%X')}")
+
+      await sa
 
 [truncated]

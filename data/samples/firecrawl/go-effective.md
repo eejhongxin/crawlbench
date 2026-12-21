@@ -10,7 +10,7 @@ or libraries added since. See [issue 28782](https://go.dev/issue/28782) for cont
 For a complete list of changes,
 see the [release notes](https://go.dev/doc/devel/release).
 
-## Introduction [¶](https://go.dev/doc/effective_go\#introduction)
+## Introduction 
 
 Go is an open-source programming language that focuses on simplicity, reliability,
 and efficiency, specifically designed to make it easy to build software at scale.
@@ -29,6 +29,8 @@ and idioms.
 It's also important to know the established conventions for
 programming in Go, such as naming, formatting, program
 construction, and so on, so that programs you write
-will be easy for other Go programmers to u
+will be easy for other Go programmers to understand.
+
+This document gives tips for writing c
 
 [truncated]
