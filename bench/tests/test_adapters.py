@@ -8,6 +8,7 @@ from urllib.request import Request
 
 from bench.adapters.apify import ApifyAdapter
 from bench.adapters.brightdata import BrightDataAdapter
+from bench.adapters.citrel import CitrelAdapter
 from bench.adapters.firecrawl import FirecrawlAdapter
 from bench.adapters.jina import JinaAdapter
 from bench.adapters.scrapfly import ScrapflyAdapter
@@ -103,6 +104,28 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(urlparse(request.full_url).scheme + "://" + urlparse(request.full_url).netloc,
                                  "https://api.scrapfly.io")
                 self.assertEqual(parse_qs(urlparse(request.full_url).query)["format"], ["markdown"])
+
+    def test_citrel_keyless_keyed_and_failed_reads(self):
+        async def fetch(body: dict):
+            adapter = CitrelAdapter()
+            send = AsyncMock(return_value=HTTPResponse(200, {}, json.dumps(body).encode()))
+            with patch.object(CitrelAdapter, "send", new=send):
+                return await adapter.fetch(ITEM), send.call_args.args[0]
+
+        with patch.dict(os.environ, {"CITREL_API_KEY": ""}):
+            self.assertTrue(CitrelAdapter().is_configured())
+            result, request = asyncio.run(fetch({"ok": True, "markdown": "text"}))
+        self.assertTrue(result.ok)
+        self.assertEqual(result.markdown, "text")
+        self.assertEqual(request.full_url.split("?")[0], "https://reader.citrel.ai/r")
+        self.assertEqual(parse_qs(urlparse(request.full_url).query), {"url": [ITEM.url], "format": ["json"]})
+        self.assertIsNone(request.get_header("Authorization"))
+
+        with patch.dict(os.environ, {"CITREL_API_KEY": "ck"}):
+            result, request = asyncio.run(fetch({"ok": False, "blocked": {"reason": "bot_check"}}))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error, "Empty Markdown response")
+        self.assertEqual(request.get_header("Authorization"), "Bearer ck")
 
     def test_request_budget_counts_each_attempt(self):
         async def run():
