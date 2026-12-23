@@ -28,7 +28,7 @@ const rows = providerConfigs.map(provider => ({
 function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat' : value <= 10 ? 'multiplier-mid' : 'multiplier-high'; }
 ---
 <section class="calculator panel" aria-labelledby="calculator-title">
-  <div class="calc-intro"><div><span class="eyebrow">Cost model · Build-time default shown</span><h2 id="calculator-title">Model the bill behind each page</h2><p>Adjust the workload and compare estimated monthly spend. Published plan rates and provider billing rules come from the audited catalog. Measured success rates are applied only where live results exist.</p></div><div class="default-stamp"><strong id="cb-pages-summary">{(defaultPages / 1000).toLocaleString('en-US')}k</strong><span>pages / month</span><small id="cb-mix-summary">{100 - defaultMix.jsPct - defaultMix.stealthPct}% static · {defaultMix.jsPct}% JS · {defaultMix.stealthPct}% stealth</small></div></div>
+  <div class="calc-intro"><div><span class="eyebrow">Cost model · Build-time default shown</span><h2 id="calculator-title">Model the bill behind each page</h2><p>Adjust the workload and compare estimated monthly spend. Published plan rates and provider billing rules come from the audited catalog. Measured success rates are applied only where live results exist. {affiliateDisclosure}</p></div><div class="default-stamp"><strong id="cb-pages-summary">{(defaultPages / 1000).toLocaleString('en-US')}k</strong><span>pages / month</span><small id="cb-mix-summary">{100 - defaultMix.jsPct - defaultMix.stealthPct}% static · {defaultMix.jsPct}% JS · {defaultMix.stealthPct}% stealth</small></div></div>
   <div class="preset-row" role="group" aria-label="Workload presets">{presets.map(preset => <button type="button" class="preset-button" data-preset={preset.slug} aria-pressed={preset.slug === defaultMix.slug}>{preset.name}</button>)}</div>
   <div class="control-grid">
     <label class="control"><span>Monthly pages</span><span class="input-line"><input id="cb-pages" type="number" min="10000" max="5000000" step="10000" value={defaultPages} /><small>pages</small></span><input id="cb-pages-range" type="range" min="10000" max="5000000" step="10000" value={defaultPages} aria-label="Monthly pages slider" /></label>
@@ -53,8 +53,11 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
       <td><span class={`pill ${multiplierClass(cost.effective_multiplier ?? 0)} calc-multiplier`}>{cost.effective_multiplier?.toFixed(2)}x</span></td>
     </tr>)}
   </tbody></table></div>
-  <p class="calc-disclosure"><strong>{affiliateDisclosure} Compensation never affects scores, modeled costs, or rankings.</strong><br />
-    Model estimates amortized workload costs and excludes plan minimums, included free credits, and volume discounts. Extraction cost uses audited plan rates and measured success where available. Downstream LLM reading cost uses each live-measured provider’s median Markdown tokens for the typical estimate and mean tokens for the higher-volume comparison. Retry factors scale extraction attempts and LLM reads. Providers without live token counts show an em dash for downstream reading cost.</p>
+  <p class="calc-disclosure">
+    Amortized estimates exclude plan minimums, included credits, and volume discounts. Extraction uses audited rates and measured success where available.
+    LLM costs use each provider’s median Markdown token count for typical reads and the mean for comparison. A dash indicates missing live token counts.
+    Retries scale both extraction and reading costs. {affiliateDisclosure}
+  </p>
 </section>
 <script type="application/json" id="cb-calc-data" set:html={JSON.stringify({ providers: providerConfigs, presets, medianTokens: defaultTokens, meanTokens }).replaceAll('<', '\\u003c')}></script>
 <script is:inline>

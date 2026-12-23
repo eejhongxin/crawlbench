@@ -1,7 +1,7 @@
 import type { MergedProvider } from './bench-data.ts';
 
 export const analyticsToken = import.meta.env?.PUBLIC_CF_ANALYTICS_TOKEN?.trim() ?? '';
-export const affiliateDisclosure = 'Some outbound provider links are affiliate links, and we may earn a commission on purchases at no extra cost to you.';
+export const affiliateDisclosure = 'We may earn a commission through some provider links. This never affects scores or rankings.';
 const affiliateVariables: Record<string, string> = {
   firecrawl: 'PUBLIC_AFFILIATE_FIRECRAWL_URL',
   apify: 'PUBLIC_AFFILIATE_APIFY_URL',

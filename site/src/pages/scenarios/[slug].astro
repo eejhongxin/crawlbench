@@ -39,7 +39,7 @@ const answerFirst = scenario.slug === 'best-for-tables-and-code'
   <div class="shell page-shell"><div class="breadcrumbs"><a href="/scenarios/">All scenarios</a><span>/</span>{scenario.name}</div>
     <header class="scenario-hero"><span class="eyebrow">Workload analysis · {scenario.slug}</span><h1>{scenario.name}</h1><p>{scenario.summary}</p><div class="mix-pills"><span>{100 - scenario.mix.jsPct - scenario.mix.stealthPct}% static</span><span>{scenario.mix.jsPct}% JavaScript rendering</span><span>{scenario.mix.stealthPct}% anti-bot / stealth</span><span>{monthlyPages.toLocaleString('en-US')} pages / month</span></div></header>
     <section class="answer-first"><span class="eyebrow">Answer first</span><p>{answerFirst}</p></section>
-    <section class="section"><div class="section-heading"><div><span class="eyebrow">Provider ranking · Exact workload mix</span><h2>Cost and evidence table</h2></div></div>
+    <section class="section"><div class="section-heading"><div><span class="eyebrow">Provider ranking · Exact workload mix</span><h2>Cost and evidence table</h2><p>{affiliateDisclosure}</p></div></div>
       <div class="panel table-scroll"><table>
         <thead><tr><th>Rank</th><th>Provider</th><th>Measurement status</th><th>Monthly modeled bill</th><th>Effective $ / 1k successes</th><th>Advertised base / 1k</th><th>Max listed multiplier</th><th>Structure fidelity</th></tr></thead>
         <tbody>{scenario.rows.map(({ provider, cost }, index) => <tr>
@@ -56,8 +56,9 @@ const answerFirst = scenario.slug === 'best-for-tables-and-code'
           <td>{provider.result.measurement_status === 'live_measured' ? metric(provider.result.structure_fidelity) : '—'}</td>
         </tr>)}</tbody>
       </table></div>
-      <p class="table-note"><strong>{affiliateDisclosure}</strong><br />
-        These modeled prices exclude plan minimums, credits included in reference plans, and volume discounts. Provider pricing detail links document plan assumptions and error billing.</p>
+      <p class="table-note">
+        Modeled prices exclude plan minimums, included credits, and volume discounts. Provider pages explain plan assumptions and error billing. {affiliateDisclosure}
+      </p>
     </section>
     <section class="tradeoff panel"><span class="eyebrow">Interpretation</span><h2>What the rank does and does not tell you</h2><p>{scenario.tradeoff}</p><p>Only providers labeled live measured have observed request outcomes. A low modeled price does not imply live availability, page quality, or equivalent operational effort.</p></section>
     <section class="section faq-section"><span class="eyebrow">Frequently asked questions</span><h2>{scenario.name} FAQ</h2>{faq.map(entry => <details><summary>{entry.name}</summary><p>{entry.acceptedAnswer.text}</p></details>)}</section>
@@ -65,6 +66,7 @@ const answerFirst = scenario.slug === 'best-for-tables-and-code'
   </div>
 </BaseLayout>
 <style>
+.section-heading p { margin:0 0 17px; color:#475569; font-size:.83rem; line-height:1.6; }
 .provider-cell { min-width:220px; }
 .provider-cell > a { font-weight:750; }
 .page-shell { padding-top:24px; }.breadcrumbs { display:flex; gap:8px; color:#475569; font-size:.72rem; }.scenario-hero { padding:28px 0 18px; }.scenario-hero h1 { margin:7px 0; color:#12223b; font-size:clamp(2.3rem,5vw,3.8rem); letter-spacing:-.06em; }.scenario-hero>p { max-width:800px; color:#475569; line-height:1.75; }.mix-pills { display:flex; flex-wrap:wrap; gap:7px; margin-top:15px; }.mix-pills span { padding:6px 9px; border:1px solid #d5e2e8; border-radius:99px; background:white; color:#40566d; font-size:.68rem; font-weight:700; }.answer-first { padding:17px 19px; background:#102039; border-radius:9px; color:white; }.answer-first .eyebrow { color:#67e8f9; }.answer-first p { margin:8px 0 0; color:#e1e9f3; font-size:.86rem; line-height:1.75; }.section-heading h2,.tradeoff h2,.faq-section h2 { margin:6px 0; font-size:1.65rem; letter-spacing:-.04em; }.table-note { color:#475569; font-size:.72rem; line-height:1.65; }.tradeoff { padding:20px; }.tradeoff p { color:#5e6f85; line-height:1.75; font-size:.83rem; }.faq-section details { padding:13px 0; border-bottom:1px solid #dbe3ed; }.faq-section summary { cursor:pointer; font-size:.84rem; font-weight:750; }.faq-section details p { color:#475569; font-size:.77rem; line-height:1.65; }.related-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }.related-grid a { display:flex; padding:12px; color:#344a63; text-decoration:none; font-size:.75rem; }.related-grid a span { color:#0e7490; }.related-grid a b { margin-left:auto; color:#0e7490; }

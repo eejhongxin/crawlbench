@@ -35,13 +35,12 @@ function multClass(value: number) { return value === 1 ? 'multiplier-flat' : val
     </tr>; })}</tbody>
   </table></div>
   <p class="table-foot">
-    <strong>{affiliateDisclosure}</strong><br />
     Jina pricing uses its mean output of {jina.result.avg_tokens.toLocaleString('en-US')} tokens per page.
     The median was {jina.result.median_tokens.toLocaleString('en-US')}.
     {largest && <span>
       The largest passing page ({largest.item_id}) returned {largest.md_tokens.toLocaleString('en-US')} tokens
       {largest.raw_html_tokens != null && ` against a raw HTML baseline of ${largest.raw_html_tokens.toLocaleString('en-US')}`}.
-    </span>}
+    </span>} {affiliateDisclosure}
   </p>
 </div>
 <style>

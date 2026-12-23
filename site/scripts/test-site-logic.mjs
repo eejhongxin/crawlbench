@@ -11,7 +11,7 @@ import {
   roundEven,
 } from '../src/lib/cost-model.ts';
 import { getAllComparisonPairs, shortName } from '../src/lib/bench-data.ts';
-import { getProviderCta } from '../src/lib/monetization.ts';
+import { affiliateDisclosure, getProviderCta } from '../src/lib/monetization.ts';
 
 const distRoot = fileURLToPath(new URL('../dist/', import.meta.url));
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -24,7 +24,8 @@ const indexNowKey = 'c7b4e91a8f3d4206b5e1a9d04c8f2371';
 const scenarioSlugs = ['cheapest-js-rendering', 'best-for-tables-and-code', 'anti-bot-stealth-cost', 'self-hosted-vs-managed'];
 const python = process.platform === 'win32' ? 'python' : 'python3';
 const firecrawlPromo = '10% off first purchase';
-const disclosure = 'Some outbound provider links are affiliate links, and we may earn a commission on purchases at no extra cost to you.';
+const disclosure = 'We may earn a commission through some provider links. This never affects scores or rankings.';
+const obsoleteLinkLabels = /Paid\s+link|Partner(?:\s+link)?\s*↗|via partner link|cta-partner/i;
 const closeTo = (actual, expected, label) => {
   if (expected === null) return assert.equal(actual, null, label);
   assert.ok(Number.isFinite(actual), `${label} should be finite`);
@@ -445,24 +446,74 @@ function checkMetadata(html, path) {
   assert.equal(meta['twitter:card'], 'summary_large_image', path);
 }
 
-test('every provider row has a matching website link, disclosure and accessible name', postBuild, () => {
+test('built disclosure intros and footnotes use normal type and meet WCAG AA contrast', postBuild, () => {
+  assert.equal(affiliateDisclosure, disclosure);
+  for (const [path, notes] of [
+    ['index.html', [['.section-heading p', 'body'], ['.calc-intro p', '.panel'], ['.table-foot', '.panel'], ['.calc-disclosure', '.panel']]],
+    [`scenarios/${scenarioSlugs[0]}/index.html`, [['.section-heading p', 'body'], ['.table-note', 'body']]],
+    [`compare/${getAllComparisonPairs()[0].pairSlug}/index.html`, [['.cta-disclosure', 'body']]],
+    ['providers/firecrawl/index.html', [['.cta-disclosure', '.provider-cta']]],
+  ]) {
+    const html = readFileSync(`${distRoot}/${path}`, 'utf8');
+    const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(match => match[1]).join('\n')
+      .replace(/\[data-astro-cid-[\w-]+\]/g, '');
+    function declarations(selector) {
+      const rules = [...css.matchAll(new RegExp(`${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`, 'g'))];
+      return Object.fromEntries(rules.flatMap(match => match[1].split(';'))
+        .filter(Boolean).map(decl => decl.split(':').map(value => value.trim())));
+    }
+    for (const [selector, surface] of notes) {
+      const styles = declarations(selector);
+      const label = `${path} ${selector}`;
+      const size = Number(styles['font-size']?.match(/^([\d.]+)rem$/)?.[1]);
+      const intro = selector.endsWith(' p');
+      assert.ok(intro ? size >= 0.8 : size >= 0.72 && size <= 0.75, `${label} font size`);
+      assert.match(styles['font-weight'] ?? 'normal', /^(normal|400)$/, label);
+      assert.equal(styles.opacity ?? '1', '1', label);
+      assert.match(styles.color, /^#[a-f\d]{6}$/i, label);
+      const rule = declarations(surface);
+      const background = rule['background-color'] ?? rule.background;
+      assert.match(background, /^#[a-f\d]{6}$|^#fff$/i, `${path} ${surface}`);
+      const ratio = contrastRatio(styles.color, background === '#fff' ? '#ffffff' : background);
+      assert.ok(ratio >= 4.5, `${label} on ${background}: ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
+
+function checkAttribution(link, cta) {
+  assert.equal(attr(link, 'rel'), cta.isAffiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer');
+  assert.doesNotMatch(link, /aria-describedby/);
+}
+
+test('provider tables have plain disclosures above and below, and accessible website links', postBuild, () => {
   const home = readFileSync(`${distRoot}/index.html`, 'utf8');
   const tables = [
-    ['leaderboard', home.match(/<table\b[^>]*class="lb-table"[\s\S]*?<\/table>[\s\S]*?<\/p>/)?.[0]],
-    ['calculator', home.match(/<table\b[^>]*id="cb-calc-table"[\s\S]*?<\/table>[\s\S]*?<\/p>/)?.[0]],
-    ...scenarioSlugs.map(slug => [slug, readFileSync(`${distRoot}/scenarios/${slug}/index.html`, 'utf8')]),
+    ['leaderboard', home.match(/<section\b[^>]*id="leaderboard"[\s\S]*?<\/section>/)?.[0]],
+    ['calculator', home.match(/<section\b[^>]*id="calculator"[\s\S]*?<\/section>/)?.[0]],
+    ...scenarioSlugs.map(slug => {
+      const html = readFileSync(`${distRoot}/scenarios/${slug}/index.html`, 'utf8');
+      return [slug, html.match(/<section\b[^>]*>[\s\S]*?<\/section>/g)?.find(section => section.includes('<table'))];
+    }),
   ];
   const details = new Set();
   for (const [name, table] of tables) {
+    assert.ok(table, `${name} table section`);
+    const calc = name === 'calculator';
+    const beforeTable = table.slice(0, table.indexOf('<table'));
+    const heading = calc ? 'calc-intro' : 'section-heading';
+    const intro = beforeTable.match(new RegExp(`<div class="${heading}"[^>]*>.*?<h2\\b[^>]*>.*?</h2>\\s*<p\\b[^>]*>([^<]*)</p>`, 's'));
+    assert.ok(intro?.[1].trim().endsWith(disclosure), `${name} plain disclosure before the table`);
+    assert.equal(beforeTable.split(disclosure).length, 2, `${name} one intro disclosure`);
+    if (calc) assert.ok(beforeTable.indexOf(disclosure) < beforeTable.indexOf('class="preset-row"'));
     const labels = new Set();
     const rows = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].filter(([row]) => row.includes('<td'));
     assert.equal(rows.length, catalog.providers.length, name);
-    const calc = name === 'calculator';
     const noteClass = calc ? 'calc-disclosure' : name === 'leaderboard' ? 'table-foot' : 'table-note';
     const note = table.match(/<\/table>\s*<\/div>\s*<p\b([^>]*)>([\s\S]*?)<\/p>/);
     assert.equal(attr(note?.[1] ?? '', 'class'), noteClass, name);
-    assert.ok(note[2].includes(disclosure), name);
-    if (calc) assert.ok(note[2].includes('Compensation never affects scores, modeled costs, or rankings.'));
+    assert.doesNotMatch(note[2], /<(?:strong|b|br)\b|Compensation never affects/i, name);
+    assert.equal(note[2].split(disclosure).length, 2, `${name} one disclosure`);
+    assert.ok(note[2].trim().endsWith(` ${disclosure}`), `${name} ends with the plain inline disclosure`);
     for (const [row] of rows) {
       const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)];
       const cell = cells[scenarioSlugs.includes(name) ? 1 : 0][1];
@@ -475,7 +526,7 @@ test('every provider row has a matching website link, disclosure and accessible 
       assert.equal(external.length, 1, `${name}/${slug}`);
       const [[link, text]] = external;
       assert.equal(attr(link, 'href'), cta.href, `${name}/${slug}`);
-      assert.equal(attr(link, 'rel'), cta.rel, `${name}/${slug}`);
+      checkAttribution(link, cta);
       assert.equal(attr(link, 'class'), calc ? 'calc-cta' : 'cta-pill cta-direct');
       assert.equal(text.trim(), calc ? 'Site ↗' : 'Website ↗');
       assert.doesNotMatch(link, /aria-labelledby/);
@@ -504,13 +555,13 @@ test('comparison and provider CTAs keep neutral labels, attribution and nearby d
     const [link, text] = card.match(/<a\b[^>]*>(.*?)<\/a>/) ?? [];
     assert.ok(link, provider.slug);
     assert.equal(attr(link, 'href'), cta.href);
-    assert.equal(attr(link, 'rel'), cta.rel);
+    checkAttribution(link, cta);
     assert.equal(decodeHtml(text), `Visit ${provider.name} website ↗`);
     assert.equal(card.match(/<small class="promo-note"[^>]*>(.*?)<\/small>/)?.[1], cta.promoNote);
   }
   for (const provider of catalog.providers) {
     const html = readFileSync(`${distRoot}/providers/${provider.slug}/index.html`, 'utf8');
-    const card = html.match(/<div class="provider-cta"[^>]*>[\s\S]*?<\/a>\s*<\/div>/)?.[0] ?? '';
+    const card = html.match(/<div class="provider-cta"[^>]*>[\s\S]*?<\/div>\s*<a\b[^>]*>[^<]*<\/a>\s*<\/div>/)?.[0] ?? '';
     assert.match(card, /<span class="eyebrow"[^>]*>Provider website<\/span>/);
     assert.equal(card.match(/<small class="cta-disclosure"[^>]*>(.*?)<\/small>/)?.[1], disclosure);
     checkCard(card, provider);
@@ -555,6 +606,7 @@ test('calculator ranks live totals per 1k successes and switches back to monthly
     buttons.find(button => button.dataset.llmPrice === price).click();
     const llm = price !== '0';
     const rows = body.children;
+    assert.doesNotMatch(JSON.stringify(rows), obsoleteLinkLabels, `calculator rows at ${price}`);
     const slugs = rows.map(row => row.dataset.providerRow);
     assert.equal(rows.length, catalog.providers.length);
     const totals = rows.map(row => row.children[llm ? 5 : 1].textContent);
@@ -562,7 +614,7 @@ test('calculator ranks live totals per 1k successes and switches back to monthly
       assert.equal(slugs.at(-1), 'brightdata');
       assert.equal(totals.pop(), '—');
       if (results.generated_at.startsWith('2026-12-21')) {
-        assert.ok(slugs.indexOf('scrapingbee') < slugs.indexOf('jina'));
+        assert.deepEqual(slugs.slice(2, 4), ['scrapingbee', 'jina']);
         assert.equal(totals[slugs.indexOf('scrapingbee')], '$22.22');
         assert.equal(totals[slugs.indexOf('jina')], '$22.89');
       }
@@ -576,12 +628,15 @@ test('calculator ranks live totals per 1k successes and switches back to monthly
       const pill = cell.find(node => node.className === 'winner-pill');
       assert.equal(row.className === 'winner-row', i === 0);
       assert.equal(pill?.textContent, i ? undefined : llm ? 'Lowest total' : 'Lowest bill');
-      const link = cell.find(node => node.className === 'calc-cta');
+      const links = cell.filter(node => node.className === 'calc-cta');
+      assert.equal(links.length, 1);
+      const [link] = links;
       assert.equal(link.textContent, 'Site ↗');
       assert.equal(link['aria-label'], `${provider.name} site`);
       assert.equal(link['aria-labelledby'], undefined);
       assert.equal(link.href, cta.href);
-      assert.equal(link.rel, cta.rel);
+      assert.equal(link.rel, cta.isAffiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer');
+      assert.equal(link['aria-describedby'], undefined);
     });
   }
 });
@@ -640,7 +695,6 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
       const count = verdict?.trim().split(/\s+/).length ?? 0;
       assert.ok(count >= 60 && count <= 80, `${relativePath} answer-first verdict has ${count} words`);
     }
-    assert.doesNotMatch(html, /Partner(?: link)?\s*↗|via partner link|cta-partner/i, relativePath);
     assert.equal(html.split(firecrawlPromo).length - 1, Number(showsFirecrawl && firecrawl.isAffiliate), relativePath);
     assert.equal(html.includes('data-cf-beacon='), Boolean(process.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim()), relativePath);
     assert.doesNotMatch(html, /\b(?:NaN|undefined|null)\b/i, `${relativePath} contains a leaked placeholder`);
@@ -729,6 +783,7 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
   assert.ok(existsSync(`${distRoot}/404.html`), 'missing dist/404.html to prevent Cloudflare Pages SPA 200 fallback');
   for (const path of [...allHtmlFiles, '404.html']) {
     const source = readFileSync(`${distRoot}/${path}`, 'utf8');
+    assert.doesNotMatch(source, obsoleteLinkLabels, path);
     assert.doesNotMatch(source, /NaN|undefined|null/, `${path} leaked placeholder`);
     assert.doesNotMatch(source, /<link\b[^>]*href="[^"]*\/_astro\/[^"]+\.css\b/i, `${path} external CSS`);
   }
