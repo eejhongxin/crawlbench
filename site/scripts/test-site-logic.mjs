@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import {
   calculateCostPerCorrectAnswer,
   calculateProviderWorkloadCost,
@@ -21,7 +22,9 @@ const providerBySlug = new Map(catalog.providers.map(provider => [provider.slug,
 const origin = new URL(process.env.SITE_URL || 'https://crawlbench.dev').origin;
 const indexNowKey = 'c7b4e91a8f3d4206b5e1a9d04c8f2371';
 const scenarioSlugs = ['cheapest-js-rendering', 'best-for-tables-and-code', 'anti-bot-stealth-cost', 'self-hosted-vs-managed'];
-const firecrawlPromo = '10% off first purchase via partner link';
+const python = process.platform === 'win32' ? 'python' : 'python3';
+const firecrawlPromo = '10% off first purchase';
+const disclosure = 'Some outbound provider links are affiliate links, and we may earn a commission on purchases at no extra cost to you.';
 const closeTo = (actual, expected, label) => {
   if (expected === null) return assert.equal(actual, null, label);
   assert.ok(Number.isFinite(actual), `${label} should be finite`);
@@ -57,7 +60,7 @@ const pythonCost = (provider, args) => {
     ')',
     'print(json.dumps(c))',
   ].join('\n');
-  const result = spawnSync('python3', ['-c', code, JSON.stringify(payload)], {
+  const result = spawnSync(python, ['-c', code, JSON.stringify(payload)], {
     cwd: projectRoot,
     encoding: 'utf8',
   });
@@ -72,13 +75,14 @@ test('direct provider links never carry a discount or sponsored attribution', ()
       const cta = getProviderCta(provider, { [key]: value });
       assert.equal(cta.href, provider.website_url);
       assert.equal(cta.isAffiliate, false);
-      assert.doesNotMatch(cta.rel, /\bsponsored\b/);
+      assert.equal(cta.rel, 'noopener noreferrer');
+      assert.equal(cta.label, `Visit ${provider.name} website`);
       assert.ok(!Object.hasOwn(cta, 'promoNote'), provider.slug);
     }
   }
 });
 
-test('only an active Firecrawl partner link carries the first-purchase offer', () => {
+test('only an active Firecrawl affiliate link carries the first-purchase offer', () => {
   const affiliates = ['firecrawl', 'apify', 'scrapingbee', 'brightdata'];
   const env = Object.fromEntries(affiliates.map(slug => [
     `PUBLIC_AFFILIATE_${slug.toUpperCase()}_URL`, ` https://example.test/${slug} `,
@@ -88,7 +92,8 @@ test('only an active Firecrawl partner link carries the first-purchase offer', (
     const active = affiliates.includes(provider.slug);
     assert.equal(cta.isAffiliate, active);
     assert.equal(cta.href, active ? `https://example.test/${provider.slug}` : provider.website_url);
-    assert.equal(cta.rel.includes('sponsored'), active);
+    assert.equal(cta.rel, active ? 'sponsored noopener noreferrer' : 'noopener noreferrer');
+    assert.equal(cta.label, `Visit ${provider.name} website`);
     if (provider.slug === 'firecrawl') assert.equal(cta.promoNote, firecrawlPromo);
     else assert.ok(!Object.hasOwn(cta, 'promoNote'), provider.slug);
   }
@@ -177,27 +182,28 @@ test('catalog multiplier edge cases and HTTP-error billing match the Python mode
 
 test('fixed text and surface color pairs meet WCAG 2.1 AA contrast', () => {
   const pairs = [
-    ['#475569', '#ffffff', 'muted text on white'],
+    ['#475569', '#ffffff', 'leaderboard and calculator disclosures on white'],
     ['#475569', '#ecfdf5', 'muted text on winner green'],
     ['#475569', '#fef3c7', 'muted text on amber'],
-    ['#475569', '#f8fafc', 'muted text on page background'],
+    ['#475569', '#f8fafc', 'scenario and comparison disclosures on page background'],
+    ['#e2e8f0', '#102039', 'provider CTA disclosure'],
     ['#0e7490', '#ffffff', 'accent text on white'],
     ['#0e7490', '#ecfdf5', 'accent text on winner green'],
     ['#0e7490', '#fef3c7', 'accent text on amber'],
     ['#0e7490', '#f8fafc', 'accent text on page background'],
     ['#526176', '#f1f5f9', 'table headings'],
     ['#5b6d82', '#ffffff', 'provider details links'],
-    ['#1e3a5f', '#f1f5f9', 'direct provider pill'],
+    ['#1e3a5f', '#f1f5f9', 'provider website pill'],
     ['#0f2744', '#e2edf7', 'provider pill hover'],
     ['#1e3a5f', '#ffffff', 'calculator site link'],
     ['#1e3a5f', '#ecfdf5', 'calculator site link on winner row'],
-    ['#155e75', '#ffffff', 'calculator partner link'],
-    ['#155e75', '#ecfdf5', 'calculator partner link on winner row'],
+    ['#047857', '#ffffff', 'comparison promo note'],
+    ['#a7f3d0', '#102039', 'provider promo note'],
     ['#92400e', '#fef3c7', 'mid multiplier pill'],
     ['#92400e', '#ffffff', 'mid multiplier on white'],
     ['#92400e', '#ecfdf5', 'mid multiplier on winner row'],
     ['#047857', '#d1fae5', 'flat multiplier pill'],
-    ['#047857', '#ecfdf5', 'winner pill'],
+    ['#047857', '#ecfdf5', 'winner pill and promo tag'],
     ['#be123c', '#ffe4e6', 'high multiplier pill'],
     ['#166534', '#dcfce7', 'live status pill'],
     ['#854d0e', '#fef3c7', 'pending status pill'],
@@ -254,7 +260,7 @@ test('Python and TypeScript match for median, mean, retry, and correct-answer co
     'from bench.cost_model import calculate_cost_per_correct_answer',
     'print(calculate_cost_per_correct_answer(12, 0.5, 3))',
   ].join('\n');
-  const pythonCorrect = spawnSync('python3', ['-c', pythonCorrectCode], {
+  const pythonCorrect = spawnSync(python, ['-c', pythonCorrectCode], {
     cwd: projectRoot,
     encoding: 'utf8',
   });
@@ -442,8 +448,8 @@ function checkMetadata(html, path) {
 test('every provider row has a matching website link, disclosure and accessible name', postBuild, () => {
   const home = readFileSync(`${distRoot}/index.html`, 'utf8');
   const tables = [
-    ['leaderboard', home.match(/<table\b[^>]*class="lb-table"[\s\S]*?<\/table>/)?.[0]],
-    ['calculator', home.match(/<table\b[^>]*id="cb-calc-table"[\s\S]*?<\/table>/)?.[0]],
+    ['leaderboard', home.match(/<table\b[^>]*class="lb-table"[\s\S]*?<\/table>[\s\S]*?<\/p>/)?.[0]],
+    ['calculator', home.match(/<table\b[^>]*id="cb-calc-table"[\s\S]*?<\/table>[\s\S]*?<\/p>/)?.[0]],
     ...scenarioSlugs.map(slug => [slug, readFileSync(`${distRoot}/scenarios/${slug}/index.html`, 'utf8')]),
   ];
   const details = new Set();
@@ -452,6 +458,11 @@ test('every provider row has a matching website link, disclosure and accessible 
     const rows = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].filter(([row]) => row.includes('<td'));
     assert.equal(rows.length, catalog.providers.length, name);
     const calc = name === 'calculator';
+    const noteClass = calc ? 'calc-disclosure' : name === 'leaderboard' ? 'table-foot' : 'table-note';
+    const note = table.match(/<\/table>\s*<\/div>\s*<p\b([^>]*)>([\s\S]*?)<\/p>/);
+    assert.equal(attr(note?.[1] ?? '', 'class'), noteClass, name);
+    assert.ok(note[2].includes(disclosure), name);
+    if (calc) assert.ok(note[2].includes('Compensation never affects scores, modeled costs, or rankings.'));
     for (const [row] of rows) {
       const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)];
       const cell = cells[scenarioSlugs.includes(name) ? 1 : 0][1];
@@ -465,19 +476,14 @@ test('every provider row has a matching website link, disclosure and accessible 
       const [[link, text]] = external;
       assert.equal(attr(link, 'href'), cta.href, `${name}/${slug}`);
       assert.equal(attr(link, 'rel'), cta.rel, `${name}/${slug}`);
-      assert.equal(text.replace(/<[^>]+>/g, '').trim(), cta.isAffiliate ? (calc ? 'Partner ↗' : 'Partner link ↗') : (calc ? 'Site ↗' : 'Website ↗'));
-      if (calc || cta.isAffiliate) {
-        const prefix = calc ? 'cb' : 'provider';
-        const actionId = `${prefix}-action-${slug}`;
-        const linkId = `${prefix}-site-${slug}`;
-        assert.equal(attr(link, 'id'), linkId);
-        assert.ok(text.includes(`id="${actionId}"`));
-        assert.equal(attr(link, 'aria-labelledby'), `${actionId} ${linkId}`);
-      }
+      assert.equal(attr(link, 'class'), calc ? 'calc-cta' : 'cta-pill cta-direct');
+      assert.equal(text.trim(), calc ? 'Site ↗' : 'Website ↗');
+      assert.doesNotMatch(link, /aria-labelledby/);
       const label = attr(link, 'aria-label');
-      assert.equal(label, `${provider.name} ${cta.isAffiliate ? 'partner website' : 'official website'}`);
+      assert.equal(label, `${provider.name} ${calc ? 'site' : 'website'}`);
       labels.add(label);
-      assert.equal(cell.includes(firecrawlPromo), !calc && Boolean(cta.promoNote), `${name}/${slug} promo`);
+      const promo = cell.match(/<span class="promo-tag"[^>]*>(.*?)<\/span>/)?.[1];
+      assert.equal(promo, calc ? undefined : cta.promoNote, `${name}/${slug} promo`);
       if (name === 'leaderboard') {
         const detailLinks = links.filter(([, text]) => text.trim() === 'Details →');
         assert.equal(detailLinks.length, 1, slug);
@@ -490,6 +496,94 @@ test('every provider row has a matching website link, disclosure and accessible 
     assert.equal(labels.size, catalog.providers.length, `${name} accessible provider names`);
   }
   assert.equal(details.size, catalog.providers.length, 'unique Details labels');
+});
+
+test('comparison and provider CTAs keep neutral labels, attribution and nearby disclosures', postBuild, () => {
+  function checkCard(card, provider) {
+    const cta = getProviderCta(provider, process.env);
+    const [link, text] = card.match(/<a\b[^>]*>(.*?)<\/a>/) ?? [];
+    assert.ok(link, provider.slug);
+    assert.equal(attr(link, 'href'), cta.href);
+    assert.equal(attr(link, 'rel'), cta.rel);
+    assert.equal(decodeHtml(text), `Visit ${provider.name} website ↗`);
+    assert.equal(card.match(/<small class="promo-note"[^>]*>(.*?)<\/small>/)?.[1], cta.promoNote);
+  }
+  for (const provider of catalog.providers) {
+    const html = readFileSync(`${distRoot}/providers/${provider.slug}/index.html`, 'utf8');
+    const card = html.match(/<div class="provider-cta"[^>]*>[\s\S]*?<\/a>\s*<\/div>/)?.[0] ?? '';
+    assert.match(card, /<span class="eyebrow"[^>]*>Provider website<\/span>/);
+    assert.equal(card.match(/<small class="cta-disclosure"[^>]*>(.*?)<\/small>/)?.[1], disclosure);
+    checkCard(card, provider);
+  }
+  for (const { pairSlug, a, b } of getAllComparisonPairs()) {
+    const html = readFileSync(`${distRoot}/compare/${pairSlug}/index.html`, 'utf8');
+    const grid = html.match(/<section class="cta-grid"[^>]*>([\s\S]*?)<\/section>\s*<p class="cta-disclosure"[^>]*>(.*?)<\/p>/);
+    assert.equal(grid?.[2], disclosure, pairSlug);
+    const cards = grid[1].match(/<article\b[^>]*>[\s\S]*?<\/article>/g);
+    assert.equal(cards.length, 2, pairSlug);
+    checkCard(cards[0], a);
+    checkCard(cards[1], b);
+  }
+});
+
+test('calculator ranks live totals per 1k successes and switches back to monthly bills', postBuild, () => {
+  const html = readFileSync(`${distRoot}/index.html`, 'utf8');
+  const script = html.match(/<script[^>]*id="cb-calc-data"[^>]*>(.*?)<\/script>\s*<script[^>]*>([\s\S]*?)<\/script>/);
+  // Run the shipped renderer with its actual inputs and only the DOM methods it uses.
+  const element = () => ({
+    children: [], dataset: {},
+    setAttribute(name, value) { this[name] = value; },
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
+    addEventListener() {},
+  });
+  const nodes = {};
+  const getElementById = id => nodes[id] ??= element();
+  for (const [input] of html.matchAll(/<input\b[^>]*>/g)) {
+    const value = attr(input, 'value');
+    Object.assign(getElementById(attr(input, 'id')), { value, defaultValue: value });
+  }
+  getElementById('cb-calc-data').textContent = script[1];
+  const body = getElementById('cb-calc-rows');
+  Object.defineProperty(body, 'textContent', { set() { this.replaceChildren(); } });
+  const buttons = [...html.matchAll(/<button\b[^>]*data-llm-price="([^"]+)"[^>]*>/g)].map(([, llmPrice]) => ({
+    ...element(), dataset: { llmPrice }, addEventListener(event, fn) { this[event] = fn; },
+  }));
+  const querySelectorAll = selector => selector === '[data-llm-price]' ? buttons : [];
+  runInNewContext(script[2], { document: { getElementById, createElement: element, querySelectorAll } });
+  for (const price of ['2.50', '0']) {
+    buttons.find(button => button.dataset.llmPrice === price).click();
+    const llm = price !== '0';
+    const rows = body.children;
+    const slugs = rows.map(row => row.dataset.providerRow);
+    assert.equal(rows.length, catalog.providers.length);
+    const totals = rows.map(row => row.children[llm ? 5 : 1].textContent);
+    if (llm) {
+      assert.equal(slugs.at(-1), 'brightdata');
+      assert.equal(totals.pop(), '—');
+      if (results.generated_at.startsWith('2026-12-21')) {
+        assert.ok(slugs.indexOf('scrapingbee') < slugs.indexOf('jina'));
+        assert.equal(totals[slugs.indexOf('scrapingbee')], '$22.22');
+        assert.equal(totals[slugs.indexOf('jina')], '$22.89');
+      }
+    }
+    const costs = totals.map(text => Number(text.slice(1)));
+    assert.ok(costs.every((cost, i) => !i || cost >= costs[i - 1]), `${price}: ${totals}`);
+    rows.forEach((row, i) => {
+      const provider = providerBySlug.get(slugs[i]);
+      const cta = getProviderCta(provider, process.env);
+      const cell = row.children[0].children;
+      const pill = cell.find(node => node.className === 'winner-pill');
+      assert.equal(row.className === 'winner-row', i === 0);
+      assert.equal(pill?.textContent, i ? undefined : llm ? 'Lowest total' : 'Lowest bill');
+      const link = cell.find(node => node.className === 'calc-cta');
+      assert.equal(link.textContent, 'Site ↗');
+      assert.equal(link['aria-label'], `${provider.name} site`);
+      assert.equal(link['aria-labelledby'], undefined);
+      assert.equal(link.href, cta.href);
+      assert.equal(link.rel, cta.rel);
+    });
+  }
 });
 
 test('static output contains expected routes, tables, schemas, and no leaked placeholders', postBuild, () => {
@@ -546,7 +640,8 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
       const count = verdict?.trim().split(/\s+/).length ?? 0;
       assert.ok(count >= 60 && count <= 80, `${relativePath} answer-first verdict has ${count} words`);
     }
-    assert.equal(html.includes(firecrawlPromo), showsFirecrawl && firecrawl.isAffiliate, relativePath);
+    assert.doesNotMatch(html, /Partner(?: link)?\s*↗|via partner link|cta-partner/i, relativePath);
+    assert.equal(html.split(firecrawlPromo).length - 1, Number(showsFirecrawl && firecrawl.isAffiliate), relativePath);
     assert.equal(html.includes('data-cf-beacon='), Boolean(process.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim()), relativePath);
     assert.doesNotMatch(html, /\b(?:NaN|undefined|null)\b/i, `${relativePath} contains a leaked placeholder`);
     assert.match(html, /<table\b/i, `${relativePath} must contain its static data table`);
@@ -581,20 +676,7 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
   assert.match(homeCss, /\.calc-table-wrap(?:\[[^\]]+\])?\s+\.winner-pill\s*\{/, 'dynamic winner pill keeps its calculator style');
   assert.match(homeCss, /\.calc-table-wrap(?:\[[^\]]+\])?\s+\.winner-row\s*\{/, 'dynamic winner row keeps its calculator style');
   assert.match(homeCss, /\.calc-table-wrap(?:\[[^\]]+\])?\s+td a\.calc-cta\s*\{[^}]*display:block/, 'dynamic CTAs have their own line');
-  const providerCtas = [...home.matchAll(/<a\b[^>]*class="[^"]*\bcta-pill\b[^"]*"[^>]*>[\s\S]*?<\/a>/gi)];
-  assert.ok(providerCtas.length > 0, 'homepage has provider website CTA pills');
-  const providerCtaLabels = providerCtas.map(([anchor]) => anchor.match(/\baria-label="([^"]+)"/)?.[1]);
-  assert.ok(providerCtaLabels.every(Boolean), 'each provider CTA has an explicit accessible name');
-  assert.equal(new Set(providerCtaLabels).size, providerCtaLabels.length, 'provider CTA accessible names are unique');
-  const websiteCtaLabels = providerCtas
-    .filter(([anchor]) => anchor.includes('Website ↗'))
-    .map(([anchor]) => anchor.match(/\baria-label="([^"]+)"/)?.[1]);
-  assert.ok(websiteCtaLabels.length >= 4, 'the leaderboard has at least four Website CTAs');
-  assert.equal(new Set(websiteCtaLabels).size, websiteCtaLabels.length, 'Website CTA labels distinguish each provider');
-  for (const [anchor] of providerCtas) {
-    const label = anchor.match(/\baria-label="([^"]+)"/)?.[1] ?? '';
-    assert.equal(label.endsWith(anchor.includes('Partner link ↗') ? 'partner website' : 'official website'), true);
-  }
+  assert.doesNotMatch(homeCss, /\[rel[^\]]*sponsored/i, 'sponsorship must not affect CTA styling');
   assert.match(readFileSync(`${distRoot}/robots.txt`, 'utf8'), new RegExp(`Agentmap: ${origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/\\.well-known/ard\\.json`));
   const calculatorData = JSON.parse(home.match(/<script type="application\/json" id="cb-calc-data">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
   assert.equal(calculatorData.providers.length, catalog.providers.length);
@@ -604,7 +686,6 @@ test('static output contains expected routes, tables, schemas, and no leaked pla
     assert.equal(config.label, provider.name);
     assert.equal(config.ctaHref, cta.href);
     assert.equal(config.ctaRel, cta.rel);
-    assert.equal(config.ctaIsAffiliate, cta.isAffiliate);
   }
   const brightDataConfig = calculatorData.providers.find(provider => provider.slug === 'brightdata');
   assert.ok(brightDataConfig);

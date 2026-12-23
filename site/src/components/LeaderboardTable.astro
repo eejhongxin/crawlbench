@@ -1,6 +1,6 @@
 ---
 import { getBenchmarkSnapshot, getProviderBySlug, money, metric } from '../lib/bench-data.ts';
-import { getProviderCta } from '../lib/monetization.ts';
+import { affiliateDisclosure, getProviderCta } from '../lib/monetization.ts';
 import ProviderActions from './ProviderActions.astro';
 const { providers } = getBenchmarkSnapshot();
 const rows = [...providers].sort((a, b) => a.result.pricing_benchmark.effective_cost_per_1k_usd - b.result.pricing_benchmark.effective_cost_per_1k_usd);
@@ -35,6 +35,7 @@ function multClass(value: number) { return value === 1 ? 'multiplier-flat' : val
     </tr>; })}</tbody>
   </table></div>
   <p class="table-foot">
+    <strong>{affiliateDisclosure}</strong><br />
     Jina pricing uses its mean output of {jina.result.avg_tokens.toLocaleString('en-US')} tokens per page.
     The median was {jina.result.median_tokens.toLocaleString('en-US')}.
     {largest && <span>

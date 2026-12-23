@@ -7,24 +7,16 @@ interface Props {
   cta: ReturnType<typeof getProviderCta>;
 }
 const { provider, cta } = Astro.props;
-const linkId = `provider-site-${provider.slug}`;
-const actionId = `provider-action-${provider.slug}`;
 ---
 <div class="prov-actions">
-  <a class={cta.isAffiliate ? 'cta-pill cta-partner' : 'cta-pill cta-direct'}
-     href={cta.href} rel={cta.rel} id={linkId}
-     aria-labelledby={cta.isAffiliate ? `${actionId} ${linkId}` : undefined}
-     aria-label={`${provider.name} ${cta.isAffiliate ? 'partner website' : 'official website'}`}>
-    {cta.isAffiliate ? <span id={actionId}>Partner link ↗</span> : 'Website ↗'}
-  </a>
+  <a class="cta-pill cta-direct" href={cta.href} rel={cta.rel}
+     aria-label={`${provider.name} website`}>Website ↗</a>
   <slot />
   {cta.promoNote && <span class="promo-tag">{cta.promoNote}</span>}
 </div>
 <style>
 .prov-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:7px; }
 .cta-pill { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:.7rem; font-weight:750; text-decoration:none; line-height:1.3; white-space:nowrap; }
-.cta-partner { background:#0e7490; color:#fff; box-shadow:0 2px 6px #0e74902e; }
-.cta-partner:hover { background:#155e75; color:#fff; text-decoration:none; }
 .cta-direct { background:#f1f5f9; color:#1e3a5f; border:1px solid #d5e0ec; }
 .cta-direct:hover { background:#e2edf7; color:#0f2744; text-decoration:none; }
 .promo-tag { font-size:.67rem; font-weight:750; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 7px; border-radius:999px; }

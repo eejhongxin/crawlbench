@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { buildDatasetSchema, displayDate, getAllComparisonPairs, getBenchmarkSnapshot, getDefaultWorkload, money, metric, providerCost, shortName } from '../../lib/bench-data.ts';
-import { getProviderCta } from '../../lib/monetization.ts';
+import { affiliateDisclosure, getProviderCta } from '../../lib/monetization.ts';
 import { balanced, presets } from '../../lib/cost-model.ts';
 export function getStaticPaths() {
   return getAllComparisonPairs().map(pair => ({ params: { pair: pair.pairSlug }, props: pair }));
@@ -62,14 +62,16 @@ const compareDescription = `Compare ${shortName(a)} at ${money(a.result.pricing_
           <span class={`pill ${live ? 'status-live' : 'status-pending'}`}>{live ? 'Live measured' : 'Pricing audited'}</span>
           <h3>{provider.name}</h3>
           <p>{provider.free_tier}</p>
-          <a href={cta.href} rel={cta.rel}>{cta.label}{cta.isAffiliate && ' · Partner link'} ↗</a>
+          <a href={cta.href} rel={cta.rel}>{cta.label} ↗</a>
           {cta.promoNote && <small class="promo-note">{cta.promoNote}</small>}
         </article>;
       })}
     </section>
+    <p class="cta-disclosure">{affiliateDisclosure}</p>
   </div>
 </BaseLayout>
 <style>
 .page-shell { padding-top:25px; }.breadcrumbs { display:flex; gap:8px; color:#475569; font-size:.72rem; }.page-header { padding:25px 0 16px; }.page-header h1 { margin:7px 0 15px; color:#12223b; font-size:clamp(2.25rem,5vw,3.75rem); letter-spacing:-.065em; }.page-header h1 span { color:#0e7490; font-size:.72em; }.answer-first { max-width:920px; margin:0; color:#465970; font-size:.96rem; line-height:1.8; }.word-check { display:inline-block; margin-top:9px; color:#475569; font-size:.64rem; }.section-heading h2,.faq-section h2 { margin:5px 0; font-size:1.65rem; letter-spacing:-.04em; }.table-foot { color:#475569; font-size:.72rem; }.subline { display:block; margin-top:4px; color:#475569; font-size:.65rem; }.trap-grid,.cta-grid { display:grid; grid-template-columns:1fr 1fr; gap:13px; }.trap-card { padding:17px; border:1px solid #f4d89a; background:#fffbeb; border-radius:9px; }.trap-card p { margin:8px 0 0; color:#624d26; line-height:1.7; font-size:.8rem; }.faq-section details { padding:13px 0; border-bottom:1px solid #dbe3ed; }.faq-section summary { color:#19314d; cursor:pointer; font-weight:750; font-size:.87rem; }.faq-section details p { color:#475569; font-size:.79rem; line-height:1.7; }.cta-card { padding:19px; }.cta-card h3 { margin:12px 0 5px; }.cta-card p { color:#475569; font-size:.76rem; line-height:1.6; }.cta-card>a { font-size:.8rem; font-weight:750; }.cta-grid { margin-bottom:25px; }
+.cta-disclosure { margin:0 0 25px; color:#475569; font-size:.8rem; line-height:1.6; }
 @media(max-width:650px) { .trap-grid,.cta-grid { grid-template-columns:1fr; } }
 </style>

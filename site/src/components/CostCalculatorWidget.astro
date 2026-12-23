@@ -1,7 +1,7 @@
 ---
 import { getDefaultWorkload, getPricingProviders, money } from '../lib/bench-data.ts';
 import { calculateProviderWorkloadCost, presets } from '../lib/cost-model.ts';
-import { getProviderCta } from '../lib/monetization.ts';
+import { affiliateDisclosure, getProviderCta } from '../lib/monetization.ts';
 const providers = getPricingProviders();
 const workload = getDefaultWorkload();
 const defaultPages = workload.monthlyPages;
@@ -12,7 +12,7 @@ const providerConfigs = providers.map(p => {
   const cta = getProviderCta(p);
   return {
     slug: p.slug, label: p.name, billing_model: p.billing_model,
-    ctaHref: cta.href, ctaRel: cta.rel, ctaIsAffiliate: cta.isAffiliate,
+    ctaHref: cta.href, ctaRel: cta.rel,
     reference_plan: p.reference_plan, charges_on_http_error: p.charges_on_http_error,
     multipliers: p.multipliers, cost_per_1k_pages_usd: p.cost_per_1k_pages_usd,
     successRate: p.successRate, measurementStatus: p.measurement_status,
@@ -45,11 +45,7 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
       <td>
         <span class="calc-rank">{String(index + 1).padStart(2, '0')}</span> <a href={`/providers/${p.slug}/`}>{p.label}</a>
         {index === 0 && <span class="winner-pill">Lowest bill</span>}
-        <a class="calc-cta" href={p.ctaHref} rel={p.ctaRel} id={`cb-site-${p.slug}`}
-           aria-labelledby={`cb-action-${p.slug} cb-site-${p.slug}`}
-           aria-label={`${p.label} ${p.ctaIsAffiliate ? 'partner website' : 'official website'}`}>
-          <span id={`cb-action-${p.slug}`}>{p.ctaIsAffiliate ? 'Partner ↗' : 'Site ↗'}</span>
-        </a>
+        <a class="calc-cta" href={p.ctaHref} rel={p.ctaRel} aria-label={`${p.label} site`}>Site ↗</a>
       </td>
       <td class="calc-monthly">{money(cost.monthly_cost_usd)}</td>
       <td>{money(cost.breakdown.static_usd)}</td><td>{money(cost.breakdown.js_usd)}</td><td>{money(cost.breakdown.stealth_usd)}</td>
@@ -57,7 +53,8 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
       <td><span class={`pill ${multiplierClass(cost.effective_multiplier ?? 0)} calc-multiplier`}>{cost.effective_multiplier?.toFixed(2)}x</span></td>
     </tr>)}
   </tbody></table></div>
-  <p class="calc-disclosure">Model estimates amortized workload costs and excludes plan minimums, included free credits, and volume discounts. Extraction cost uses audited plan rates and measured success where available. Downstream LLM reading cost uses each live-measured provider’s median Markdown tokens for the typical estimate and mean tokens for the higher-volume comparison. Retry factors scale extraction attempts and LLM reads. Providers without live token counts show an em dash for downstream reading cost.</p>
+  <p class="calc-disclosure"><strong>{affiliateDisclosure} Compensation never affects scores, modeled costs, or rankings.</strong><br />
+    Model estimates amortized workload costs and excludes plan minimums, included free credits, and volume discounts. Extraction cost uses audited plan rates and measured success where available. Downstream LLM reading cost uses each live-measured provider’s median Markdown tokens for the typical estimate and mean tokens for the higher-volume comparison. Retry factors scale extraction attempts and LLM reads. Providers without live token counts show an em dash for downstream reading cost.</p>
 </section>
 <script type="application/json" id="cb-calc-data" set:html={JSON.stringify({ providers: providerConfigs, presets, medianTokens: defaultTokens, meanTokens }).replaceAll('<', '\\u003c')}></script>
 <script is:inline>
@@ -139,15 +136,13 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
           meanTotal: meanRead >= 0 && effective >= 0 ? effective + meanRead : -1,
         };
       });
+      const hasLiveTotal = row => row.p.measurementStatus === 'live_measured' && row.typicalTotal >= 0;
       rows.sort((a, b) => {
         if (llmPrice > 0) {
-          const aLive = a.p.measurementStatus === 'live_measured';
-          const bLive = b.p.measurementStatus === 'live_measured';
-          if (aLive !== bLive) return aLive ? -1 : 1;
-          const aKnown = a.typicalMonthly >= 0;
-          const bKnown = b.typicalMonthly >= 0;
+          const aKnown = hasLiveTotal(a);
+          const bKnown = hasLiveTotal(b);
           if (aKnown !== bKnown) return aKnown ? -1 : 1;
-          if (aKnown && bKnown) return a.typicalMonthly - b.typicalMonthly;
+          if (aKnown && a.typicalTotal !== b.typicalTotal) return a.typicalTotal - b.typicalTotal;
         }
         return a.total - b.total;
       });
@@ -175,15 +170,13 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
 
       const activeNotes = [];
       if (llmPrice > 0) {
-        activeNotes.push(`Typical total uses live median Markdown tokens at $${llmPrice.toFixed(2)} per 1M input tokens. Mean-token reading shows the higher-volume comparison. Providers without live token counts, including Bright Data, show — for LLM and total costs.`);
+        activeNotes.push(`Ranked by typical total cost per 1,000 successful pages using live median Markdown tokens at $${llmPrice.toFixed(2)} per 1M input tokens. Mean-token reading shows the higher-volume comparison. Providers without live token counts, including Bright Data, show — for LLM and total costs.`);
       }
       if (retry > 1) activeNotes.push(`Extraction attempts and LLM reads use a ${retry.toFixed(1)}x retry / escalation factor.`);
       statusNote.hidden = activeNotes.length === 0;
       statusNote.textContent = activeNotes.join(' ');
       tableBody.textContent = '';
-      const firstKnown = rows.findIndex(row => llmPrice > 0
-        ? row.typicalMonthly >= 0
-        : row.total >= 0);
+      const firstKnown = rows.findIndex(llmPrice > 0 ? hasLiveTotal : row => row.total >= 0);
       rows.forEach((r, i) => {
         const cls = r.multiplier === 1 ? 'multiplier-flat' : r.multiplier <= 10 ? 'multiplier-mid' : 'multiplier-high';
         const tr = document.createElement('tr');
@@ -208,14 +201,8 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
         cta.className = 'calc-cta';
         cta.href = r.p.ctaHref;
         cta.rel = r.p.ctaRel;
-        // Include the visible action before the provider-specific label for voice control.
-        cta.id = `cb-site-${r.p.slug}`;
-        const action = document.createElement('span');
-        action.id = `cb-action-${r.p.slug}`;
-        action.textContent = r.p.ctaIsAffiliate ? 'Partner ↗' : 'Site ↗';
-        cta.append(action);
-        cta.setAttribute('aria-labelledby', `${action.id} ${cta.id}`);
-        cta.setAttribute('aria-label', `${r.p.label} ${r.p.ctaIsAffiliate ? 'partner website' : 'official website'}`);
+        cta.textContent = 'Site ↗';
+        cta.setAttribute('aria-label', `${r.p.label} site`);
         tdName.append(cta);
 
         const makeCell = (text, className) => {
@@ -323,7 +310,6 @@ function multiplierClass(value: number) { return value === 1 ? 'multiplier-flat'
 <style>
 .calculator { padding:24px; }.calc-intro { display:flex; justify-content:space-between; align-items:center; gap:22px; }.calc-intro h2 { margin:7px 0; font-size:clamp(1.5rem,3vw,2.2rem); letter-spacing:-.04em; }.calc-intro p { max-width:750px; margin:0; color:#475569; line-height:1.7; font-size:.85rem; }.default-stamp { min-width:190px; display:flex; flex-direction:column; border-left:3px solid #0e7490; padding:8px 0 8px 15px; color:#475569; font-size:.74rem; }.default-stamp strong { color:#10233f; font-size:1.55rem; }.default-stamp small { margin-top:7px; }.preset-row { display:flex; flex-wrap:wrap; gap:8px; margin:23px 0 17px; }.preset-button,.toggle-mean,.option-pill { border:1px solid #cbd5e1; color:#334155; background:white; border-radius:7px; padding:8px 11px; font-weight:700; font-size:.73rem; cursor:pointer; }.preset-button[aria-pressed="true"],.option-pill[aria-pressed="true"] { color:#075985; border-color:#38bdf8; background:#f0f9ff; }.control-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; padding:17px 0; border-top:1px solid #e8edf3; border-bottom:1px solid #e8edf3; }.control { display:grid; align-content:start; gap:9px; min-width:0; color:#334155; font-size:.76rem; font-weight:750; }.control>span:first-child { display:flex; justify-content:space-between; gap:5px; }.control b { color:#0e7490; }.control input[type=range] { width:100%; accent-color:#0e7490; }.control small { color:#475569; font-weight:450; font-size:.66rem; }.input-line { display:flex; align-items:center; gap:8px; }.input-line input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:6px; padding:7px; color:#132238; font-weight:750; }.input-line small { white-space:nowrap; }.token-control { align-content:start; }.toggle-mean { justify-self:start; padding:5px 7px; font-size:.64rem; }.option-pills { display:flex; flex-wrap:wrap; gap:5px; }.option-pill { padding:5px 7px; font-size:.63rem; white-space:nowrap; }.calc-table-wrap { margin-top:17px; overflow-x:auto; overscroll-behavior-inline:contain; }.calc-table-wrap table { width:100%; min-width:820px; table-layout:fixed; border-collapse:collapse; }.calc-table-wrap table[data-mode="llm"] { min-width:1000px; }.calc-table-wrap :global(th),.calc-table-wrap :global(td) { padding:9px 7px; overflow-wrap:anywhere; font-size:.68rem; line-height:1.35; }.calc-table-wrap :global(th) { white-space:normal; vertical-align:bottom; }.calc-table-wrap :global(th:first-child),.calc-table-wrap :global(td:first-child) { width:22%; }.calc-table-wrap :global(th:not(:first-child)),.calc-table-wrap :global(td:not(:first-child)) { width:13%; }.calc-table-wrap :global(td) { vertical-align:middle; }.calc-table-wrap :global(.calc-rank) { color:#475569; font:700 .69rem ui-monospace,monospace; }.calc-table-wrap :global(td a) { color:#15243a; font-weight:750; text-decoration:none; }.calc-table-wrap :global(.calc-monthly),.calc-table-wrap :global(.calc-effective) { font-weight:800; color:#142944; }.calc-table-wrap :global(.awaiting-note) { display:inline-block; margin-top:3px; color:#475569; font-size:.59rem; font-weight:500; }.calc-table-wrap :global(.winner-row) { background:#ecfdf5; }.calc-table-wrap :global(.winner-pill) { display:inline-flex; align-items:center; margin-left:8px; padding:3px 8px; border:1px solid #a7f3d0; border-radius:999px; color:#047857; background:#ecfdf5; font-size:.68rem; font-weight:700; line-height:1.25; white-space:nowrap; }.mix-warning { color:#be123c; font-size:.8rem; }.calc-status { margin:15px 0 -7px; padding:10px 12px; border:1px solid #dbeafe; border-radius:8px; color:#1e4d77; background:#f5faff; font-size:.72rem; line-height:1.55; }.calc-disclosure { margin:14px 0 0; color:#475569; font-size:.72rem; line-height:1.65; }
 .calc-table-wrap :global(td a.calc-cta) { display:block; width:fit-content; margin:5px 0 0 1.1rem; padding:3px 8px; border:1px solid #cbd5e1; border-radius:999px; color:#1e3a5f; font-size:.67rem; white-space:nowrap; }
-.calc-table-wrap :global(td a.calc-cta[rel~="sponsored"]) { color:#155e75; border-color:#67d3e6; }
 .calc-table-wrap :global(td a.calc-cta:hover) { color:#0f2744; background:#e2edf7; }
 @media(max-width:900px) { .control-grid { grid-template-columns:1fr 1fr; } }
 @media(max-width:580px) { .calculator { padding:17px; }.calc-intro { display:block; }.default-stamp { margin-top:16px; }.control-grid { grid-template-columns:1fr; gap:12px; } }
